@@ -1,6 +1,10 @@
 """
-Printing tasks: send KOTs and bills to the thermal printers, from a Celery
-worker on the restaurant's network (the "printing" queue).
+Printing tasks: send KOTs and bills to the thermal printers (the Celery
+"printing" queue). On rasova.net the worker is in the data centre and only
+puts each print in the outlet's print queue, for the counter PC's agent to
+collect; on a box it prints directly (PrintingService, "Where the bytes
+go"). They were written for a worker inside each restaurant, which no
+restaurant ran: on rasova.net no KOT ever printed (29 Nov 2026).
 
 They moved here from orders/tasks.py on 2 Oct 2026 and keep their registered
 names ("orders.tasks.print_kot_task", "orders.tasks.print_bill_task"), so
@@ -81,18 +85,15 @@ def print_kot_task(self, station_id, order_id, kot_id):
             )
             return False
 
-        printer = PrintingService(
-            printer_type="network",
-            host=station.printer_ip,
-            port=station.printer_port,
-            chars_per_line=station.chars_per_line,
-            cut_type=station.cut_type,
-            encoding=station.printer_encoding,
-        )
+        # On rasova.net this puts the KOT in the print queue for the counter
+        # PC's agent; on a box it prints it (PrintingService, "Where the
+        # bytes go"). It used to connect from the server to the station's
+        # address, which a server in a data centre cannot reach.
+        printer = PrintingService.for_station(station)
         success = printer.print_kot(order, kot)
 
         if success:
-            logger.info("KOT #%s for Order #%s printed at '%s'.",
+            logger.info("KOT #%s for Order #%s sent to '%s'.",
                         kot.kot_number, order.id, station.name)
             cache.set(idem_key, True, timeout=_IDEMPOTENCY_TTL)  # mark done
             cache.delete(f"printer_err_{order.outlet_id}")
@@ -182,14 +183,7 @@ def print_bill_task(self, order_id, station_id):
             logger.warning("No printer IP on station '%s': bill print skipped.", station.name)
             return False
 
-        printer = PrintingService(
-            printer_type="network",
-            host=station.printer_ip,
-            port=station.printer_port,
-            chars_per_line=station.chars_per_line,
-            cut_type=station.cut_type,
-            encoding=station.printer_encoding,
-        )
+        printer = PrintingService.for_station(station)       # the queue on rasova.net, the printer on a box
 
         # ── Determine print mode ───────────────────────────────────────────
         # strip_mode = QSR (no kitchen_display feature) → compact token receipt

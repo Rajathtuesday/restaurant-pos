@@ -68,9 +68,10 @@ def print_bill_action(request, order_id):
     """
     Print bill + KOTs after payment.
 
-    Always prints synchronously: the web request blocks for ~1-2s while the
-    printer responds, which is acceptable at payment time. Celery is intentionally
-    NOT used here because:
+    On rasova.net it puts them in the print queue for the counter PC's agent
+    (PrintingService.for_station); on a box it prints them, synchronously:
+    the web request blocks for ~1-2s while the printer responds, which is
+    acceptable at payment time. Celery is intentionally NOT used here because:
       • A Celery worker may not be running (local dev, small setups)
       • Redis queues the task silently even with no worker → silent failure
       • KOTs already print via kot_service sync fallback when order goes to kitchen
@@ -104,14 +105,7 @@ def print_bill_action(request, order_id):
             .order_by("kot_number")
         )
 
-        printer = PrintingService(
-            printer_type="network",
-            host=station.printer_ip,
-            port=station.printer_port,
-            chars_per_line=station.chars_per_line,
-            cut_type=station.cut_type,
-            encoding=station.printer_encoding,
-        )
+        printer = PrintingService.for_station(station)
 
         # ── Mode detection ──────────────────────────────────────────
         strip_mode = not has_feature(order.tenant, "kitchen_display")
@@ -135,7 +129,7 @@ def print_bill_action(request, order_id):
 
         if success:
             logger.info("Bill + %d KOT(s) printed for order #%s", len(kots), order.id)
-            return JsonResponse({"success": True, "message": "Bill and KOTs printed"})
+            return JsonResponse({"success": True, "message": "Bill and KOTs sent to the printer"})
 
         return JsonResponse({"error": "Printer connected but print failed. Check paper and cable."}, status=500)
 
@@ -245,14 +239,7 @@ def print_split_bill(request, order_id):
                 status=400,
             )
 
-        printer = PrintingService(
-            printer_type="network",
-            host=station.printer_ip,
-            port=station.printer_port,
-            chars_per_line=station.chars_per_line,
-            cut_type=station.cut_type,
-            encoding=station.printer_encoding,
-        )
+        printer = PrintingService.for_station(station)
         success = printer.print_split_by_category(order)
 
         if success:
@@ -290,7 +277,10 @@ def print_kot_action(request, kot_id):
         if not station or not station.printer_ip:
             return JsonResponse({"error": "No printer configured for this station."}, status=400)
 
-        printer = PrintingService(printer_type="network", host=station.printer_ip, port=station.printer_port)
+        # for_station: the station's paper width, cut and code page too (a
+        # reprint used to print 48 characters wide on a 58 mm roll), and the
+        # queue on rasova.net.
+        printer = PrintingService.for_station(station)
         success = printer.print_kot(kot.order, kot)
         if success:
             return JsonResponse({"success": True, "message": f"KOT #{kot.kot_number} sent to printer"})

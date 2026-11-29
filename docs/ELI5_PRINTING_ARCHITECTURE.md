@@ -2,6 +2,20 @@
 ## Complete Guide: Multi-Tenant, Multi-Kitchen, Cloud + Local
 **Every edge case. Every failure mode. Monday-ready.**
 
+> **What rasova.net does today (29 November 2026).** The "local worker per
+> restaurant over a VPN" in Parts 2 and later was never run by any restaurant,
+> so the worker that ran `print_kot_task` was the one on the server, which
+> cannot reach `192.168.x.x` (Part 1): no KOT, payment strip, PC Print bill or
+> reprint ever printed on rasova.net. Now every server-side print is built the
+> same way and put in the outlet's **print queue** (`PrintJob`) with the
+> station printer's address on it (`PrintingService.for_station`, "Where the
+> bytes go" in `printing/services/printing_service.py`); the **print agent** on
+> the counter PC collects the queue with the outlet's print key and sends each
+> job to its printer (`agent/rasova_agent.py` 1.3.0, set up from **Setup,
+> Printers, The counter PC**). A **Rasova box** is inside the restaurant, so it
+> still prints directly. The plain-words version:
+> `md_files/eli5_counter_pc_printing_2026-11-29.html`.
+
 ---
 
 ## Part 1: The Core Problem

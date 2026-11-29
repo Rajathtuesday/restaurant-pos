@@ -14,8 +14,25 @@ Paper widths:
 amounts are formatted as "Rs.X" to be safe. If the printer is configured
 with printer_encoding="utf-8" and actually supports UTF-8, you can swap
 the currency symbol, but CP437 is the safe default.
+
+Where the bytes go (29 Nov 2026). A network printer is on the
+restaurant's own Wi-Fi, an address like 192.168.1.60 that only exists
+inside the restaurant. On a Rasova box the server is inside the
+restaurant too, so it sends the bytes to the printer itself. On rasova.net
+the server is in a data centre and cannot reach that address at all: every
+KOT, every bill printed from the counter PC's browser, the counter's
+payment strip and every reprint went from the server's worker to the
+printer's address, waited 3 seconds, and printed nothing, ever. There, a
+print is now built exactly the same way (python-escpos's in-memory printer
+instead of its network one, so the bytes are the same) and put in the
+print queue with the printer's address on it; the counter PC's print agent
+collects it and sends it on (printing.views, agent/rasova_agent.py). Which
+one is decided per service by _through_the_queue(); for_station() gives a
+service the outlet the queue needs.
 """
 
+import base64
+import functools
 import logging
 
 from django.utils import timezone
@@ -76,21 +93,21 @@ class SizeSafe:
         return self._printer.set(*args, **kwargs)
 
 
-def _get_printer_from_station(station):
-    """
-    Build a PrintingService from a KitchenStation instance.
-    Returns None if the station has no printer IP.
-    """
-    if not station or not station.printer_ip:
-        return None
-    return PrintingService(
-        printer_type="network",
-        host=station.printer_ip,
-        port=station.printer_port,
-        chars_per_line=station.chars_per_line,
-        cut_type=station.cut_type,
-        encoding=station.printer_encoding,
-    )
+def _delivered(print_method):
+    """A print_* method whose printer may be the print queue: once the method
+    has drawn everything, and only if it succeeded, the bytes go into the
+    queue (one job, the whole strip). A failed print queues nothing."""
+    @functools.wraps(print_method)
+    def run(self, *args, **kwargs):
+        self._queued = None
+        try:
+            done = print_method(self, *args, **kwargs)
+            if done and self._queued is not None:
+                done = self._send_to_queue()
+            return done
+        finally:
+            self._queued = None
+    return run
 
 
 class PrintingService:
@@ -104,6 +121,7 @@ class PrintingService:
         chars_per_line=48,
         cut_type="full",
         encoding="cp437",
+        outlet=None,
     ):
         self.printer_type = printer_type
         self.host = host
@@ -113,15 +131,70 @@ class PrintingService:
         self.W = chars_per_line      # chars per line at normal font size
         self.cut_type = cut_type
         self.encoding = encoding
+        # The outlet whose print queue a print goes into (rasova.net). None:
+        # the bytes go to the printer's address directly, as before.
+        self.outlet = outlet
+        self._queued = None
+        self.queued_job = None
+
+    @classmethod
+    def for_station(cls, station):
+        """The service for one station's printer, as Setup, Printers has it:
+        its address, port, paper width, cut and code page, and its outlet for
+        the queue. Every server-side print starts here, so none can forget
+        the paper width (a reprinted KOT used to print 48 characters wide on
+        a 58 mm roll) or the queue."""
+        return cls(
+            printer_type="network",
+            host=station.printer_ip,
+            port=station.printer_port,
+            chars_per_line=station.chars_per_line,
+            cut_type=station.cut_type,
+            encoding=station.printer_encoding,
+            outlet=station.outlet,
+        )
 
     # ------------------------------------------------------------------
     # CONNECTION
     # ------------------------------------------------------------------
 
+    def _through_the_queue(self):
+        """True on rasova.net for a service that knows its outlet: the server
+        there cannot reach a printer in the restaurant. On a box it can."""
+        if self.outlet is None:
+            return False
+        from box.edition import is_box
+        return not is_box()
+
+    def _send_to_queue(self):
+        """The drawn bytes, as one job in the outlet's print queue with the
+        printer's address on it. True once queued."""
+        from printing.models import PrintJob
+        data = self._queued.output
+        if not data:
+            return False
+        self.queued_job = PrintJob.objects.create(
+            tenant_id=self.outlet.tenant_id,
+            outlet=self.outlet,
+            payload={
+                "data_b64": base64.b64encode(data).decode("ascii"),
+                "network_host": self.host,
+                "network_port": self.port,
+                "encoding": self.encoding,
+            },
+        )
+        logger.info("PrintJob #%s queued for %s:%s (%d bytes, outlet %s)",
+                    self.queued_job.pk, self.host, self.port, len(data), self.outlet.pk)
+        return True
+
     def get_printer(self):
         try:
             if self.printer_type == "console":
                 return ConsolePrinter()
+            elif self.printer_type == "network" and self.host and self._through_the_queue():
+                from escpos.printer import Dummy
+                self._queued = Dummy()
+                return SizeSafe(self._queued)
             elif self.printer_type == "network" and self.host:
                 from escpos.printer import Network
                 # 3-second timeout. Real LAN printers connect in <1s.
@@ -390,6 +463,7 @@ class PrintingService:
     # Customer tears each section and takes it to the relevant counter.
     # ------------------------------------------------------------------
 
+    @_delivered
     def print_split_by_category(self, order) -> bool:
         p = self.get_printer()
         if not p:
@@ -515,6 +589,7 @@ class PrintingService:
     # KOT PRINT
     # ------------------------------------------------------------------
 
+    @_delivered
     def print_kot(self, order, kot_batch) -> bool:
         p = self.get_printer()
         if not p:
@@ -531,6 +606,7 @@ class PrintingService:
     # BILL PRINT
     # ------------------------------------------------------------------
 
+    @_delivered
     def print_bill(self, order) -> bool:
         p = self.get_printer()
         if not p:
@@ -604,6 +680,7 @@ class PrintingService:
     # TOKEN RECEIPT ONLY  (QSR when KOTs already printed at stations)
     # ------------------------------------------------------------------
 
+    @_delivered
     def print_token_receipt(self, order) -> bool:
         p = self.get_printer()
         if not p:
@@ -631,6 +708,7 @@ class PrintingService:
     #   full bill → FULL CUT  (KOTs already printed at station printers)
     # ------------------------------------------------------------------
 
+    @_delivered
     def print_bill_with_kots(self, order, kots, strip_mode=False, cashier_strip=False) -> bool:
         p = self.get_printer()
         if not p:
@@ -666,6 +744,7 @@ class PrintingService:
     # TEST PRINT: run this to verify alignment before going live
     # ------------------------------------------------------------------
 
+    @_delivered
     def test_print(self, station_name="Test Station") -> bool:
         """
         Prints a full alignment test page. Run this after changing any

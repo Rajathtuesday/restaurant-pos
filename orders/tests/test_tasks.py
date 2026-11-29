@@ -37,12 +37,15 @@ class PrintKotTaskTest(TestCase):
 
     @patch("printing.tasks.PrintingService")
     def test_resolves_kitchen_kotbatch_and_prints(self, mock_service_cls):
-        mock_service = mock_service_cls.return_value
+        # The service comes from the station (its printer, paper and outlet):
+        # PrintingService.for_station.
+        mock_service = mock_service_cls.for_station.return_value
         mock_service.print_kot.return_value = True
 
         result = print_kot_task(self.station.id, self.order.id, self.kot.id)
 
         self.assertTrue(result)
+        mock_service_cls.for_station.assert_called_once_with(self.station)
         mock_service.print_kot.assert_called_once_with(self.order, self.kot)
 
     @patch("printing.tasks.PrintingService")
@@ -50,4 +53,4 @@ class PrintKotTaskTest(TestCase):
         result = print_kot_task(self.station.id, self.order.id, self.kot.id + 999)
 
         self.assertFalse(result)
-        mock_service_cls.return_value.print_kot.assert_not_called()
+        mock_service_cls.for_station.return_value.print_kot.assert_not_called()

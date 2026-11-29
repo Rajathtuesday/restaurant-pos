@@ -7,6 +7,21 @@ the source of truth.
 
 ---
 
+## 2026-11-29: KOTs print on rasova.net
+
+Found building the Docker print rig (two pretend printers and a counter PC, `md_files/counter_pc_docker_test/`): on rasova.net a KOT never reached a kitchen or bar printer. On his "yes fix the kot printing please do what is necessary".
+
+### Fixed
+- **Every server-side print goes into the print queue on rasova.net.** A station's printer is on the restaurant's own Wi-Fi (192.168.x.x), which a server in a data centre cannot reach. Yet every KOT (`print_kot_task`), the counter's payment strip (`print_bill_task`), Print bill from a PC, the split bill and Reprint KOT went from the server's own Celery worker straight to that address, waited 3 seconds, and printed nothing, ever: only a phone's bill and a Test print went into the queue. The worker was written for one inside each restaurant, which no restaurant ran; the kitchen display showing every ticket hid it. Now `PrintingService` builds the same bytes into python-escpos's in-memory printer and, once the print is complete, puts them in the outlet's queue with the station printer's address on the job; the counter PC's agent carries a Kitchen KOT to the kitchen printer and a Bar KOT (no printer of its own) to the counter printer. A failed print queues nothing; a retried task queues once. On a Rasova box nothing changes: it is on the restaurant's network and still prints directly (`printing/services/printing_service.py`, "Where the bytes go").
+- **Every server-side print starts from its station** (`PrintingService.for_station`), so none can leave out a setting: Reprint KOT used to ignore the station's paper width, cut and code page, and printed 48 characters wide on a 58 mm roll.
+- Print bill's answer says "Bill and KOTs sent to the printer" (it said "printed").
+
+### Docs
+- `docs/ELI5_PRINTING_ARCHITECTURE.md`: what rasova.net does today, at the top (the local-worker-over-VPN design below it was never run). `README.md`, Printing Isolation. The two pages of 29 November (`md_files/eli5_counter_pc_printing_2026-11-29.html`, `md_files/eli5_docker_print_rig_2026-11-29.html`) say it is fixed.
+
+### Tests
+- `printing/test_prints_through_the_queue.py` (new): each station's KOT is queued for its own printer's address and never dialled from the server, the counter PC's agent gets them with the key, a retried task queues once, Print bill, the payment strip and Reprint KOT (at the station's paper width) are queued, a failed print queues nothing, the queued bytes equal a direct print's, and a box still prints directly. `printing/test_agent_end_to_end.py`: the real agent prints a KOT sent through Rasova's own send-to-kitchen on a pretend kitchen printer. 9 of the 10 fail on the old code (the box one is the guard); on the old code the server dialled the printer and the agent waited for a KOT that never came. `orders/tests/test_tasks.py`: the task takes its service from the station.
+
 ## 2026-11-29: The counter PC sets itself up from Setup, Printers
 
 A restaurant could not get its bills printed without Rasova: the print key the agent needs was on no screen (the setup guide said "ask Rasova"), and the agent's Windows sign-in start never collected the print queue anyway. Part of the "setup under 30 minutes" deal blocker; all six steps of the plan, on his "all 6 steps".

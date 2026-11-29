@@ -145,6 +145,40 @@ class TheSignInStartCollectsTheQueueTest(BrowserTestCase):
         self.assertTrue(_until(bridge_up, 15), "the local bridge is not listening:\n" + self.agent_log())
         self.assertIsNone(agent.poll(), "the agent is still running")
 
+    def test_a_kot_sent_to_the_kitchen_comes_out_of_the_kitchen_printer(self):
+        """29 Nov 2026: on rasova.net a KOT was sent from the server straight
+        to the kitchen printer's address, which a server in a data centre
+        cannot reach, so no KOT ever printed. Now it goes into the queue, and
+        the counter PC's agent carries it to the kitchen printer."""
+        from unittest import mock
+
+        from kitchen.services.kot_service import create_kot
+        from setup.models import KitchenStation
+
+        kitchen = KitchenStation.objects.create(
+            tenant=self.r.tenant, outlet=self.r.outlet, name="Kitchen", is_active=True,
+            printer_ip="127.0.0.1", printer_port=self.printer.server_address[1])
+        self.r.menu_item.station = kitchen
+        self.r.menu_item.save(update_fields=["station"])
+        self.r.order_item.status = "pending"
+        self.r.order_item.save(update_fields=["status"])
+        agent = self.start_agent()
+
+        def dialled(host, *args, **kwargs):
+            raise AssertionError(f"the server dialled the printer at {host} itself")
+
+        with mock.patch("kitchen.services.kot_service.dispatch",
+                        side_effect=lambda task, *a, **kw: task.apply(args=a, kwargs=kw)), \
+             mock.patch("escpos.printer.Network", dialled):
+            create_kot(self.r.owner, self.r.order)      # Send to kitchen
+
+        printed = _until(lambda: self.printer.received)
+        self.assertTrue(printed, "no KOT reached the kitchen printer:\n" + self.agent_log())
+        kot = printed[0].decode("cp437", "replace")
+        self.assertIn("Copper Paneer Tikka", kot)
+        self.assertIn("Copper no onions", kot, "the dish's note is on the ticket")
+        self.assertIsNone(agent.poll())
+
     def test_a_replaced_key_is_refused_and_the_agent_keeps_running_instead_of_exiting(self):
         from printing.services.status import replace_agent_key
         replace_agent_key(Outlet.objects.get(pk=self.r.outlet.pk))      # the saved key is now the old one
