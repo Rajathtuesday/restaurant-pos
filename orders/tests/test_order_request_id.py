@@ -60,15 +60,30 @@ class OrderRequestIdTest(TestCase):
         return Order.objects.filter(tenant=self.tenant)
 
     def test_a_walk_in_order_sent_twice_is_one_order(self):
+        import time
+        from unittest import mock
         first = post(self.client, cart=self.cart, source="takeaway", request_id=FIRST)
-        again = post(self.client, cart=self.cart, source="takeaway", request_id=FIRST)
+        # The copy arrives a second later, as a replay from the offline queue
+        # always does (and as two quick sends sometimes did, on GitHub's runner).
+        later = time.time() + 1
+        with mock.patch("django.core.signing.time.time", return_value=later):
+            again = post(self.client, cart=self.cart, source="takeaway", request_id=FIRST)
         self.assertEqual((first.status_code, again.status_code), (200, 200))
         self.assertEqual(self.orders().count(), 1)
         self.assertEqual(again.json()["order_id"], first.json()["order_id"])
         self.assertTrue(again.json()["success"])
         self.assertTrue(again.json()["repeat"])
         self.assertNotIn("repeat", first.json())
-        self.assertEqual(again.json()["status_token"], first.json()["status_token"])
+        # Both answers carry a working status link to the same order. The two
+        # tokens themselves differ whenever the answers fall in different
+        # seconds (each is signed when it is sent, with that second in it):
+        # comparing them as text failed on GitHub's runner on 29 Nov 2026.
+        from django.core.signing import TimestampSigner
+        from orders.views.public_views import ORDER_STATUS_MAX_AGE, ORDER_STATUS_SALT
+        signer = TimestampSigner(salt=ORDER_STATUS_SALT)
+        for answer in (first, again):
+            self.assertEqual(signer.unsign(answer.json()["status_token"], max_age=ORDER_STATUS_MAX_AGE),
+                             str(first.json()["order_id"]))
 
     def test_dishes_sent_twice_to_a_table_are_on_its_bill_once(self):
         first = post(self.client, cart=self.cart, table_id=self.table.id, source="dine_in", request_id=FIRST)

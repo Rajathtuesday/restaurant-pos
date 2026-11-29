@@ -7,6 +7,10 @@ the source of truth.
 
 ---
 
+## 2026-11-29: A test that failed when two answers fell in different seconds
+
+GitHub's run for `9e4a048` failed on one test, so the KOT fix was not deployed. `orders.tests.test_order_request_id` sent a walk-in order twice and compared the two answers' order-status tokens as text; each token is signed when it is sent, with that second in it, so the two differ whenever the answers straddle a second (they did on GitHub's slower runner). The app was right: both are valid links to the same order. The test now sends the copy a second later every time, as an offline replay is, and checks that both tokens open the same order; the old text comparison fails that every time.
+
 ## 2026-11-29: The docs say how printing works now
 
 - `docs/RASOVA.md` section 8: every print goes through the queue on rasova.net (since the KOT fix), the counter PC is set up from Setup, Printers, the agent's local bridge; the server list no longer asks for `ANTHROPIC_API_KEY` (set, seen 28 Nov).
