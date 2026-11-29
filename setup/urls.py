@@ -42,7 +42,9 @@ from .views import (
 )
 from .views.pin_views import clear_staff_pin, my_approval_pin
 from .views.core_views import set_station_made_on_send
-from .views.printer_views import printer_save, printer_setup, printer_test, printer_test_print, printers
+from .views.printer_views import (
+    printer_installer, printer_replace_key, printer_save, printer_setup, printer_test, printer_test_print, printers,
+)
 
 urlpatterns = [
     path('', setup_wizard, name='setup_wizard'),
@@ -70,6 +72,9 @@ urlpatterns = [
     path("printers/", printers, name="setup_printers"),
     path("printers/<int:station_id>/save/", printer_save, name="printer_save"),
     path("printers/<int:station_id>/test/", printer_test, name="printer_test"),
+    # The counter PC: its setup file for this restaurant, and a new print key.
+    path("printers/pc-setup/", printer_installer, name="printer_installer"),
+    path("printers/replace-key/", printer_replace_key, name="printer_replace_key"),
     path("printer/", printer_setup, name="printer_setup"),
     path("printer/test/", printer_test_print, name="printer_test_print"),
 

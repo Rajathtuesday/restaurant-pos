@@ -7,11 +7,17 @@
  * as a real bill: on a box the box prints it, in the cloud the PC agent
  * collects it. Each row waits for its own job's answer.
  * Addresses come from setup.views.printer_views.page_data.
+ *
+ * The counter PC card (cloud only): its line says whether the PC's agent
+ * is collecting, from the page's facts and then every notifications
+ * answer (counter_pc.js); Copy copies the setup line. Its Replace the
+ * print key button is a plain post button (core/post_actions.js).
  */
 import { api, platform } from "../core/app.js";
 import { delegate } from "../core/dom.js";
 import { pageData } from "../core/page_data.js";
 import { withId } from "../billing/urls.js";
+import { copyCommand, drawCounterPc } from "./counter_pc.js";
 import { formatMac } from "./mac.js";
 import { agentProblem, agentUrl, createAgent } from "./station_agent.js";
 import { readPrinterForm, stateClass, unsaved } from "./printer_form.js";
@@ -113,9 +119,32 @@ async function find(button) {
   }
 }
 
+const pcState = document.getElementById("pcState");
+if (pcState) {
+  drawCounterPc(pcState, data.pc);
+  document.addEventListener("rasova:printing", (event) => drawCounterPc(pcState, event.detail));
+}
+
+function copyPc() {
+  const said = document.getElementById("pcCopied");
+  return copyCommand({
+    code: document.getElementById("pcCommand"),
+    clipboard: navigator.clipboard,
+    say: (level, words) => { said.className = "pr-result is-" + level; said.textContent = words; },
+    selectText: (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
+  });
+}
+
 delegate(document.body, {
   "printer.test": (b) => test(b),
   "printer.find": (b) => find(b),
+  "pc.copy": () => copyPc(),
 });
 delegate(document.body, { "printer.save": (form, event) => save(form, event) }, "submit");
 delegate(document.body, {

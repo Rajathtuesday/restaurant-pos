@@ -45,7 +45,15 @@ queues.push(orderQueue, paymentQueue);
 
 // The printer chip, on the pages that show one (billing, tables, tokens).
 const printerChip = createPrinterChip({ el: document.getElementById("printer-chip"), platform });
-const poller = createNotificationPoller({ ui, onData: (answer) => printerChip.update(answer.printing) });
+// The same printing facts go to any page that wants them (Setup, Printers'
+// counter PC line) as an event, so the page needs no poll of its own.
+const poller = createNotificationPoller({
+  ui,
+  onData: (answer) => {
+    printerChip.update(answer.printing);
+    document.dispatchEvent(new CustomEvent("rasova:printing", { detail: answer.printing }));
+  },
+});
 configureOrderEdit({ ui });
 
 theme.init();

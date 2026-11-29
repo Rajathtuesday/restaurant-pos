@@ -25,19 +25,41 @@ SEEN_EVERY = 60            # seconds between two writes of print_agent_seen_at
 FAILED_WINDOW = timedelta(hours=1)
 
 
+def _seen_key(outlet):
+    return f"printq:seen:{outlet.id}"
+
+
 def record_agent_seen(outlet, now=None):
     """An agent with this outlet's key just polled. Written to the database
     at most once a minute: the poll comes every 2 seconds and an idle one
     is meant to cost a single cache read (printing.views.print_queue_poll).
     True when this call wrote it."""
     try:
-        first_this_minute = cache.add(f"printq:seen:{outlet.id}", 1, timeout=SEEN_EVERY)
+        first_this_minute = cache.add(_seen_key(outlet), 1, timeout=SEEN_EVERY)
     except Exception:  # noqa: BLE001 -- cache down: write, as the poll itself falls back to the database
         first_this_minute = True
     if not first_this_minute:
         return False
     Outlet.objects.filter(pk=outlet.pk).update(print_agent_seen_at=now or timezone.now())
     return True
+
+
+def replace_agent_key(outlet):
+    """A new print key for the outlet (Setup, Printers: a key shared by
+    mistake, or a PC that is gone). The old key stops working on the agent's
+    next poll (printing.views._agent_outlet looks it up every time), and the
+    old PC's last-seen time goes with it: it says nothing about the new key.
+    The cache's once-a-minute marker goes too, so the first poll with the
+    new key shows at once. Returns the new key."""
+    import uuid
+    key = uuid.uuid4()
+    Outlet.objects.filter(pk=outlet.pk).update(print_agent_key=key, print_agent_seen_at=None)
+    try:
+        cache.delete(_seen_key(outlet))
+    except Exception:  # noqa: BLE001 -- cache down: the marker lapses within a minute anyway
+        pass
+    outlet.print_agent_key, outlet.print_agent_seen_at = key, None
+    return key
 
 
 def _seconds(delta):

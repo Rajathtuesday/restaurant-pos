@@ -5,11 +5,17 @@
 Every bill and KOT waits in Rasova's print queue until a device in the restaurant, on the printers' Wi-Fi, collects
 it and sends it to the printer. On rasova.net that device is:
 
-1. **A PC at the counter running the print agent** (`agent/rasova_agent.py`, downloaded on **Setup, Printers, The
-   counter PC**):
-   - bills and KOTs made in that PC's browser: `python rasova_agent.py --install` once (starts with Windows);
-   - orders taken on phones, printed by that PC: `python rasova_agent.py --server https://<slug>.rasova.net --key <outlet print key>`
-     (the key comes from Rasova; it is not on a screen yet).
+1. **A Windows PC at the counter running the print agent** (`agent/rasova_agent.py`). On **Setup, Printers, The
+   counter PC** (owner or manager), press **Download the setup for <the outlet>** and open `rasova_print_setup.bat`
+   on that PC. It is the Windows installer (`agent/rasova_agent_installer.bat`) with the restaurant's address and
+   print key filled in: it installs Python if needed, then runs
+   `python rasova_agent.py --server https://<slug>.rasova.net --key <print key> --install`, which saves the two in
+   `%APPDATA%\Rasova\agent_config.json`, starts the agent at every Windows sign-in (with a watchdog that restarts it)
+   and starts it now. From then on the agent does both jobs in one process: it collects the restaurant's print queue
+   (every bill and KOT, whichever phone or PC made it) and runs the local bridge on `ws://localhost:8765`
+   (Find printers, a USB printer). The card shows when it last collected; the same line is under **Set it up by
+   hand**, with **Copy**. **Replace the print key** makes a new key: the old one stops at once, and an agent with
+   the old key waits, re-reading its config each minute, until the new setup runs on it.
 2. **Or a Rasova box**, which prints by itself: [`BOX_GUIDE.md`](BOX_GUIDE.md).
 
 The Android print app is paused and not offered on rasova.net (27 November 2026); the Android sections below use the

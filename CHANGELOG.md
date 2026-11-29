@@ -7,6 +7,29 @@ the source of truth.
 
 ---
 
+## 2026-11-29: The counter PC sets itself up from Setup, Printers
+
+A restaurant could not get its bills printed without Rasova: the print key the agent needs was on no screen (the setup guide said "ask Rasova"), and the agent's Windows sign-in start never collected the print queue anyway. Part of the "setup under 30 minutes" deal blocker; all six steps of the plan, on his "all 6 steps".
+
+### Fixed
+- **The agent's sign-in start collects the restaurant's prints.** The address and key were only ever on the command line, and the Windows sign-in start runs the agent with no arguments, so a counter PC set up with `--install` ran the local bridge only: not one queued bill or KOT was collected by it. `python rasova_agent.py --server <address> --key <key> --install` now saves both in `%APPDATA%\Rasova\agent_config.json`, sets up the sign-in start and its watchdog, stops any agent already running and starts the new one at once. A start with no arguments then does both jobs in one process: the print queue in a thread, the local bridge in the main one; a bridge whose port is taken is logged and the queue goes on. Agent 1.3.0.
+- **A replaced key no longer sends the agent into a restart loop.** It exited on the server's 403, and the watchdog restarted it every 3 seconds with the same key, forever. It now says so once in its log, waits a minute, re-reads its config, and carries on with a new key as soon as the new setup has saved one.
+- **Stopping an old agent works on Windows 11 24H2**, which has no `wmic`: PowerShell's process list first, `wmic` for older Windows, each leaving itself out. `--uninstall` also removes the saved key.
+- The billing screen's printer chip pointed at the paused phone app and at "Setup, Outlet Settings, Printers": it now points at the counter PC and **Setup, Printers**.
+
+### Changed
+- **Setup, Printers, The counter PC** (owner and manager, cloud only):
+  - **Download the setup for <outlet>**: `rasova_print_setup.bat`, the Windows installer (`agent/rasova_agent_installer.bat`) with the restaurant's address and key filled in. It installs Python if needed and runs the line above. The file on rasova.net/agent/ keeps its blank lines and works as before. The download is never cached, and never kept by the service worker.
+  - **Set it up by hand**: the same line, with **Copy**.
+  - A line that says whether the PC's agent is collecting: "Not set up yet", "Collecting prints now", "Last seen 25 min ago: 1 print waiting", or "Connected, but 2 prints will not print: check the printer". It updates while the page is open, from the 8-second notifications answer (`static/js/setup/counter_pc.js`; `core/app.js` passes the printing facts on as a `rasova:printing` event).
+  - **Replace the print key**, asked first in Rasova's own sheet: the old key is refused from the agent's next poll, and the old PC's last-seen time goes with it (`printing.services.status.replace_agent_key`).
+  - In the demo, no file, no key and no replace button.
+- Docs: `docs/NEW_RESTAURANT_SETUP.md` (no more "ask Rasova"; four new rows in its troubleshooting table), `docs/PRINTER_SETUP.md`, `docs/USER_MANUAL.md`, `PRINTING_SYSTEM.md` (the two new addresses and the agent's commands).
+
+### Tests
+- `printing/test_agent_end_to_end.py` (new): the real agent, started with no arguments from a saved config, collects a queued bill from a live Rasova and the bytes reach a pretend printer, with the local bridge up beside it; a replaced key is refused and the agent keeps running. On the old agent nothing reaches the printer.
+- `agent/test_rasova_agent.py`: 24 new tests (the saved address and key, the start now, the command line, the plan, both jobs in one process, the queue loop and the refused key); 26 of its tests fail on the old agent. `setup/tests/test_counter_pc.py` (new, 20 tests): the card, the setup file (this restaurant's address and key, Windows line endings, never cached, owner or manager only, not in the demo or on a box), the key replacement. `setup/tests/test_counter_pc_browser.py` (new): in a real browser the line turns green when an agent collects, and Replace asks first, then shows the new key. `static/js/tests/counter_pc.test.mjs` (new): the line's words and Copy. All fail on the old code.
+
 ## 2026-11-28: Live screens keep up on a slow link, and say when they are signed out
 
 Four faults the production log of Tuesdays showed in one afternoon, fixed where they start. On his "fix all the things properly from root and lot of test".

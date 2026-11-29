@@ -2,15 +2,28 @@
 """
 Rasova Print Agent
 ==================
-Lightweight WebSocket bridge from the browser to a local USB/network thermal printer.
+The program on the restaurant's counter PC that gets Rasova's bills and KOTs
+onto its thermal printers. It does two jobs in one process:
+
+  the print queue   every bill and KOT waits in Rasova's print queue; the
+                    agent collects this restaurant's (it proves which with
+                    the outlet's print key) and sends each to its printer
+  the local bridge  a WebSocket on this PC for the pages that talk to it
+                    directly: Find printers, a USB printer
+
 No Java. No certificates. No third-party dependencies beyond what Rasova already uses.
 
 Usage:
-    python rasova_agent.py              # run the agent
-    python rasova_agent.py --install    # auto-start at Windows login (run once)
-    python rasova_agent.py --uninstall  # remove auto-start
+    python rasova_agent.py --server https://spice.rasova.net --key <print key> --install
+        Set up this PC for the restaurant: saves the address and key, starts
+        the agent at every Windows sign-in (with a watchdog that restarts it),
+        and starts it now. Setup, Printers, The counter PC gives the exact
+        line, or a file that runs it for you.
+    python rasova_agent.py              # run the agent (what the sign-in start runs)
+    python rasova_agent.py --install    # sign-in start for the local bridge only
+    python rasova_agent.py --uninstall  # remove the sign-in start and the saved key
 
-The browser connects to: ws://localhost:8765
+The browser connects to: ws://localhost:8765 (RASOVA_AGENT_PORT sets another port)
 
 Protocol (JSON over WebSocket):
   Browser -> Agent:
@@ -45,8 +58,8 @@ from datetime import datetime
 from typing import Optional
 
 HOST = "127.0.0.1"
-PORT = 8765
-VERSION = "1.2.0"
+PORT = int(os.environ.get("RASOVA_AGENT_PORT") or 8765)
+VERSION = "1.3.0"
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -105,32 +118,39 @@ if IS_WINDOWS:
 
 # ── Config persistence ────────────────────────────────────────────────────────
 
+def _config_path() -> str:
+    """Read at each use, so a test (or a future setting) can move CONFIG_DIR."""
+    return os.path.join(CONFIG_DIR, "agent_config.json")
+
+
 def _load_config() -> dict:
     """Load agent config from disk. Returns empty config if file missing or corrupt."""
-    if not os.path.exists(CONFIG_PATH):
+    path = _config_path()
+    if not os.path.exists(path):
         return {"version": 1, "printers": {}}
     try:
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict) or "printers" not in data:
             return {"version": 1, "printers": {}}
         return data
     except Exception as e:
-        logger.warning("Could not load config from %s: %s", CONFIG_PATH, e)
+        logger.warning("Could not load config from %s: %s", path, e)
         return {"version": 1, "printers": {}}
 
 
 def _save_config(config: dict) -> bool:
     """Persist config to disk. Returns True on success."""
+    path = _config_path()
     try:
         os.makedirs(CONFIG_DIR, exist_ok=True)
-        tmp_path = CONFIG_PATH + ".tmp"
+        tmp_path = path + ".tmp"
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=2)
-        os.replace(tmp_path, CONFIG_PATH)
+        os.replace(tmp_path, path)
         return True
     except Exception as e:
-        logger.error("Could not save config to %s: %s", CONFIG_PATH, e)
+        logger.error("Could not save config to %s: %s", path, e)
         return False
 
 
@@ -143,6 +163,51 @@ def _update_last_seen(config: dict, outlet_id: str, ip: str) -> dict:
     entry["last_seen_ip"] = ip
     entry["last_seen"] = datetime.now().isoformat(timespec="seconds")
     return config
+
+
+# ── This restaurant's print queue: the address and key, saved by --install ───
+# Before 1.3.0 they were only ever on the command line, and the Windows
+# sign-in start ran the agent with no arguments: a counter PC set up with
+# --install ran the local bridge only and never collected a queued bill or
+# KOT (28 Nov 2026).
+
+_KEY_SHAPE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_SERVER_SHAPE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+def usable_target(server, key):
+    """(server, key) when both look right, else None: a typed address with a
+    path or a space, or a key that is not one, is never saved."""
+    if not isinstance(server, str) or not isinstance(key, str):
+        return None
+    server = server.strip().rstrip("/")
+    key = key.strip()
+    if _SERVER_SHAPE.match(server) and _KEY_SHAPE.match(key):
+        return server, key
+    return None
+
+
+def queue_target(config: dict):
+    """The (server, key) this PC collects prints for, from its config, or None."""
+    return usable_target(config.get("server"), config.get("key"))
+
+
+def remember_queue_target(server: str, key: str) -> bool:
+    """Save the address and key for every later start (the sign-in start
+    runs the agent with no arguments)."""
+    config = _load_config()
+    config["server"], config["key"] = server, key
+    return _save_config(config)
+
+
+def forget_queue_target() -> None:
+    """--uninstall: this PC no longer prints for the restaurant, so the key
+    (a secret: it lets a computer collect the restaurant's bills) goes too."""
+    config = _load_config()
+    if "server" in config or "key" in config:
+        config.pop("server", None)
+        config.pop("key", None)
+        _save_config(config)
 
 
 # Global config loaded at startup
@@ -314,12 +379,61 @@ def install_autostart_termux():
     print("  To remove:     python rasova_agent.py --uninstall")
 
 
-def install_autostart():
+def _stop_running_agents() -> None:
+    """Stop the watchdog and any agent running now, except this process.
+
+    An agent already running (an older one, from the last install) holds the
+    local bridge's port, so the new one could not open it, and it would not
+    collect the queue either. Best effort: a failure here never fails the
+    install or the uninstall. PowerShell's process list first (wmic is gone
+    from Windows 11 24H2), wmic for an older Windows; each leaves itself out,
+    since its own command line carries the name it looks for."""
+    me = os.getpid()
+    ps = (
+        "Get-CimInstance Win32_Process | Where-Object { "
+        "($_.CommandLine -like '*RasovaAgentWatchdog.bat*' -or $_.CommandLine -like '*rasova_agent.py*') "
+        f"-and $_.ProcessId -ne {me} -and $_.ProcessId -ne $PID }} | "
+        "ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName Terminate | Out-Null }"
+    )
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                       capture_output=True, check=False, timeout=20)
+    except Exception:
+        pass
+    for pattern in ("%RasovaAgentWatchdog.bat%", "%rasova_agent.py%"):
+        try:
+            subprocess.run(
+                ["wmic", "process", "where",
+                 f"CommandLine like '{pattern}' and ProcessId != {me} and Name != 'WMIC.exe'",
+                 "call", "terminate"],
+                capture_output=True, check=False, timeout=10,
+            )
+        except Exception:
+            pass
+
+
+def _start_now(vbs_file: str) -> bool:
+    """Start the agent the way a sign-in will (the launcher, hidden), so a
+    PC set up this minute prints this minute, not after the next sign-in."""
+    try:
+        subprocess.Popen(["wscript.exe", vbs_file], close_fds=True)
+        return True
+    except Exception as e:
+        print(f"  Could not start it now ({e}): it starts at the next Windows sign-in.")
+        return False
+
+
+def install_autostart(target=None, start_now=False):
     """
     Drop a VBS launcher into the Windows Startup folder.
     Runs silently (no console window) every time the user logs in.
     No admin rights required.
     Also pip-installs required dependencies.
+
+    target, (server, key): this restaurant's print queue, saved in the
+    config first, so every sign-in start collects its prints. start_now:
+    stop any agent running and start the new one at once (the command line
+    and the downloaded setup do; the tests do not).
     """
     if not IS_WINDOWS:
         # Android/Termux path
@@ -330,6 +444,12 @@ def install_autostart():
         print("On Mac: add to Login Items in System Settings.")
         print("On Android (Termux): python rasova_agent.py --install-termux")
         sys.exit(0)
+
+    if target is not None:
+        if not remember_queue_target(*target):
+            print(f"  Could not save the restaurant's address and key in {_config_path()}.")
+            sys.exit(1)
+        print(f"  This PC prints for {target[0]} (saved in {_config_path()}).")
 
     # Step 1: Install dependencies
     print("Installing dependencies...")
@@ -392,7 +512,8 @@ def install_autostart():
         print(f"  Watchdog: {watchdog_bat}")
         print(f"  Logs:     {LOG_PATH}")
         print()
-        print("  To verify it's running: open Kitchen Stations -- look for green dot.")
+        print("  To check it: open Setup, Printers. The counter PC card says")
+        print("  'Collecting prints now' within a minute.")
         print("  To remove auto-start:   python rasova_agent.py --uninstall")
     except Exception as e:
         print(f"  Failed to write startup file: {e}")
@@ -400,9 +521,16 @@ def install_autostart():
         print(f"  {_startup_dir()}")
         sys.exit(1)
 
+    if start_now:
+        _stop_running_agents()
+        if _start_now(vbs_file):
+            print("  Started: it is running now.")
+
 
 def uninstall_autostart():
-    """Remove auto-start launcher (Windows VBS or Termux boot script)."""
+    """Remove auto-start launcher (Windows VBS or Termux boot script), and
+    the restaurant's saved address and key."""
+    forget_queue_target()
     if IS_WINDOWS:
         vbs_file = _vbs_path()
         watchdog_bat = _watchdog_bat_path()
@@ -420,26 +548,11 @@ def uninstall_autostart():
         else:
             print("  Auto-start was not installed (nothing to remove).")
 
-        # Best-effort: kill the watchdog loop + agent if they're running RIGHT
+        # Best-effort: stop the watchdog loop + agent if they're running RIGHT
         # NOW, so uninstall takes effect immediately instead of "next reboot".
-        # Deliberately swallowed -- this is a courtesy, not the actual fix
-        # above (deleting the files), so a failure here must never look like
-        # uninstall failed.
-        try:
-            subprocess.run(
-                ["wmic", "process", "where",
-                 "CommandLine like '%RasovaAgentWatchdog.bat%'",
-                 "call", "terminate"],
-                capture_output=True, check=False, timeout=10,
-            )
-            subprocess.run(
-                ["wmic", "process", "where",
-                 "CommandLine like '%rasova_agent.py%'",
-                 "call", "terminate"],
-                capture_output=True, check=False, timeout=10,
-            )
-        except Exception:
-            pass
+        # A courtesy, not the actual fix above (deleting the files): a failure
+        # here must never look like uninstall failed.
+        _stop_running_agents()
     else:
         boot_script = os.path.expanduser("~/.termux/boot/rasova_agent.sh")
         if os.path.exists(boot_script):
@@ -671,7 +784,7 @@ async def handle_client(websocket):
                 await websocket.send(json.dumps({
                     "type": "config",
                     "data": _agent_config,
-                    "config_path": CONFIG_PATH,
+                    "config_path": _config_path(),
                 }))
 
             # ── print ─────────────────────────────────────────────────────────
@@ -739,7 +852,7 @@ async def main():
     logger.info("  Platform: %s | win32print: %s",
                 sys.platform, "yes" if _win32print else "no (install pywin32)")
     logger.info("  Log file: %s", LOG_PATH)
-    logger.info("  Config:   %s", CONFIG_PATH)
+    logger.info("  Config:   %s", _config_path())
     if IS_WINDOWS:
         printers = list_windows_printers()
         if printers:
@@ -791,97 +904,161 @@ def poll_target(argv):
     return None
 
 
-def run_poll_mode(server_url: str, agent_key: str, interval: float = 2.0):  # noqa: C901
+class QueuePoller:
     """
-    Polling mode: no WebSocket server, no open port, no firewall config.
+    Collects this restaurant's prints from Rasova's print queue: no open
+    port, no firewall rule, outbound HTTPS only.
 
-    The agent is now a simple HTTP client:
-      1. GET  <server>/orders/agent/jobs/        → list of pending print jobs
-      2. Print each job to the local thermal printer
-      3. POST <server>/orders/agent/done/<id>/   → mark job done
-      4. Sleep `interval` seconds and repeat forever
+      1. GET  <server>/orders/agent/jobs/        the jobs waiting for this outlet
+      2. send each to its printer
+      3. POST <server>/orders/agent/done/<id>/   or failed/<id>/ with the reason
+      4. wait `interval` seconds and go again
     Every request carries the outlet's key in the X-Agent-Key header.
 
-    Android battery optimizer cannot kill outbound HTTP calls the same way
-    it kills a WebSocket server.  Even if the process IS killed, it will
-    be restarted by the Termux:Boot watchdog and pick up any queued jobs.
+    A key the server refuses (403: it was replaced on Setup, Printers) is not
+    the end: the agent used to exit, and the sign-in watchdog restarted it
+    every 3 seconds, forever, with the same key. Now it says so once, waits
+    a minute, and reads the saved key again: running the new setup on this
+    PC writes the new key, and printing starts again without a restart.
+    """
+
+    REFUSED_WAIT = 60.0
+
+    def __init__(self, server_url, agent_key, *, interval=2.0, printer=None,
+                 sleep=time.sleep, saved_key=None):
+        self.server = server_url.rstrip("/")
+        self.key = agent_key
+        self.interval = interval
+        self.printer = printer or print_raw_network
+        self.sleep = sleep
+        # Where a new key can come from while running: the config file.
+        self.saved_key = saved_key or (lambda: (queue_target(_load_config()) or (None, None))[1])
+        self.refused = False
+        self.errors = 0
+
+    def _url(self, tail):
+        return f"{self.server}/orders/agent/{tail}"
+
+    def _request(self, url, body=None):
+        import urllib.request as _req
+        headers = {"User-Agent": f"RasovaAgent/{VERSION}", "X-Agent-Key": self.key}
+        if body is None:
+            request = _req.Request(url, headers=headers)
+        else:
+            headers["Content-Type"] = "application/json"
+            request = _req.Request(url, data=json.dumps(body).encode(), headers=headers, method="POST")
+        answer = _req.urlopen(request, timeout=15)
+        return json.loads(answer.read().decode() or "{}")
+
+    def once(self):
+        """One round: collect, print, report. Returns how many printed."""
+        import base64
+        import urllib.error as _err
+        try:
+            jobs = self._request(self._url("jobs/")).get("jobs", [])
+            if self.refused:
+                logger.info("The print key is accepted again: collecting prints.")
+            self.refused = False
+            self.errors = 0
+            printed = 0
+            for job in jobs:
+                job_id = job["id"]
+                net_host = job.get("network_host", "")
+                net_port = int(job.get("network_port", 9100))
+                data_b64 = job.get("data_b64", "")
+                if not data_b64 or not net_host:
+                    self._request(self._url(f"failed/{job_id}/"), {"error": "empty job payload"})
+                    continue
+                data = base64.b64decode(data_b64)
+                success, message = self.printer(net_host, net_port, data)
+                if success:
+                    logger.info("Job #%d printed -> %s:%d (%d bytes)", job_id, net_host, net_port, len(data))
+                    self._request(self._url(f"done/{job_id}/"), {})
+                    printed += 1
+                else:
+                    logger.warning("Job #%d failed: %s", job_id, message)
+                    self._request(self._url(f"failed/{job_id}/"), {"error": message})
+            return printed
+        except _err.HTTPError as e:
+            if e.code == 403:
+                if not self.refused:
+                    logger.error("Rasova does not accept this PC's print key (replaced on Setup, Printers?): "
+                                 "run the new setup from Setup, Printers, The counter PC on this PC.")
+                self.refused = True
+            else:
+                logger.warning("HTTP %d from server: will retry", e.code)
+                self.errors += 1
+        except Exception as e:  # noqa: BLE001 -- the network, a printer driver: try again next round
+            self.errors += 1
+            if self.errors == 1:
+                logger.warning("Poll error: %s", e)
+            elif self.errors % 30 == 0:
+                logger.warning("Still failing after %d attempts: %s", self.errors, e)
+        return 0
+
+    def wait(self):
+        """Between rounds: the interval, or a minute after a refused key,
+        then the saved key again (a new setup may have written one)."""
+        if not self.refused:
+            self.sleep(self.interval)
+            return
+        self.sleep(self.REFUSED_WAIT)
+        new = self.saved_key()
+        if new and new != self.key:
+            logger.info("A new print key was saved: using it.")
+            self.key = new
+
+    def run_forever(self):
+        logger.info("=" * 56)
+        logger.info("  Rasova Print Agent v%s: collecting the print queue", VERSION)
+        logger.info("  From: %s", self._url("jobs/"))
+        logger.info("  Every %.1f s | Platform: %s | Log: %s", self.interval, sys.platform, LOG_PATH)
+        logger.info("=" * 56)
+        while True:
+            self.once()
+            self.wait()
+
+
+def run_poll_mode(server_url: str, agent_key: str, interval: float = 2.0):
+    """
+    The print queue only, in the foreground: no WebSocket server, no open
+    port (a phone in Termux, or a PC started by hand).
 
     Usage:
         python rasova_agent.py --server https://your-site.com --key <key>
     """
-    import base64
-    import urllib.request as _req
-    import urllib.error   as _err
+    QueuePoller(server_url, agent_key, interval=interval).run_forever()
 
-    base = server_url.rstrip("/") + "/orders/agent/"
-    jobs_url = base + "jobs/"
-    done_url  = base + "done/"
-    fail_url  = base + "failed/"
-    auth = {"X-Agent-Key": agent_key}
 
-    logger.info("=" * 56)
-    logger.info("  Rasova Print Agent v%s: POLL MODE", VERSION)
-    logger.info("  Polling: %s", jobs_url)
-    logger.info("  Interval: %.1f s", interval)
-    logger.info("  Platform: %s", sys.platform)
-    logger.info("  Log: %s", LOG_PATH)
-    logger.info("=" * 56)
+def plan(argv, config, websockets_ok):
+    """What a start runs: {"queue": (server, key) or None, "bridge": bool}.
 
-    def _http_get(url):
-        r = _req.urlopen(_req.Request(url, headers={"User-Agent": f"RasovaAgent/{VERSION}", **auth}), timeout=15)
-        return json.loads(r.read().decode())
+    With --server and --key (and no --install): the queue only, in the
+    foreground, as before. With no arguments (the sign-in start): the
+    restaurant's queue from the saved config, and the local bridge when
+    the websockets package is there. Either alone is enough to run."""
+    target = poll_target(argv)
+    if target is not None:
+        return {"queue": usable_target(*target) or target, "bridge": False}
+    return {"queue": queue_target(config), "bridge": bool(websockets_ok)}
 
-    def _http_post(url, body=None):
-        data = json.dumps(body or {}).encode()
-        r = _req.urlopen(_req.Request(
-            url, data=data,
-            headers={"Content-Type": "application/json", "User-Agent": f"RasovaAgent/{VERSION}", **auth},
-            method="POST",
-        ), timeout=15)
-        return json.loads(r.read().decode())
 
-    consecutive_errors = 0
-
-    while True:
-        try:
-            result  = _http_get(jobs_url)
-            jobs    = result.get("jobs", [])
-            consecutive_errors = 0
-
-            for job in jobs:
-                job_id   = job["id"]
-                net_host = job.get("network_host", "")
-                net_port = int(job.get("network_port", 9100))
-                data_b64 = job.get("data_b64", "")
-
-                if not data_b64 or not net_host:
-                    _http_post(fail_url + f"{job_id}/", {"error": "empty job payload"})
-                    continue
-
-                data    = base64.b64decode(data_b64)
-                success, message = print_raw_network(net_host, net_port, data)
-
-                if success:
-                    logger.info("Job #%d printed → %s:%d (%d bytes)", job_id, net_host, net_port, len(data))
-                    _http_post(done_url + f"{job_id}/")
-                else:
-                    logger.warning("Job #%d failed: %s", job_id, message)
-                    _http_post(fail_url + f"{job_id}/", {"error": message})
-
-        except _err.HTTPError as e:
-            if e.code == 403:
-                logger.error("Invalid agent key: copy the setup command again from Rasova")
-                sys.exit(1)
-            logger.warning("HTTP %d from server: will retry", e.code)
-            consecutive_errors += 1
-        except Exception as e:
-            consecutive_errors += 1
-            if consecutive_errors == 1:
-                logger.warning("Poll error: %s", e)
-            elif consecutive_errors % 30 == 0:
-                logger.warning("Still failing after %d attempts: %s", consecutive_errors, e)
-
-        time.sleep(interval)
+def run_both(target, *, start_bridge, poller_cls=QueuePoller, thread_cls=None):
+    """The sign-in start's two jobs in one process: the queue in a thread
+    that never stops on its own, the bridge in the main thread. A bridge
+    that cannot open its port (another program holds it) is logged and the
+    queue goes on: printing the bills matters more than Find printers."""
+    import threading
+    thread_cls = thread_cls or threading.Thread
+    poller = poller_cls(*target)
+    worker = thread_cls(target=poller.run_forever, name="rasova-queue", daemon=True)
+    worker.start()
+    try:
+        start_bridge()
+    except OSError as e:
+        logger.error("The local bridge could not open port %d (%s): collecting the print queue only.", PORT, e)
+        worker.join()
+    return poller
 
 
 def install_autostart_termux_poll(server_url: str, agent_key: str):
@@ -926,49 +1103,66 @@ def install_autostart_termux_poll(server_url: str, agent_key: str):
     print(f"  python {agent_path} --server '{server_url}' --key '{agent_key}'")
 
 
-if __name__ == "__main__":
-    # ── CLI flags ─────────────────────────────────────────────────────────────
-    if "--install" in sys.argv:
-        install_autostart()
-        sys.exit(0)
-
-    if "--install-termux" in sys.argv:
-        install_autostart_termux()
-        sys.exit(0)
-
-    if "--uninstall" in sys.argv:
-        uninstall_autostart()
-        sys.exit(0)
-
-    # ── Poll mode: Android / low-power device ────────────────────────────────
-    if "--poll" in sys.argv or "--server" in sys.argv:
-        target = poll_target(sys.argv)
-        if target is None:
-            print("Usage: python rasova_agent.py --server https://your-site.com --key <outlet print key>")
-            sys.exit(1)
-        server_url, agent_key = target
-
-        # --install-boot also sets up the Termux:Boot watchdog
-        if "--install-boot" in sys.argv:
-            install_autostart_termux_poll(server_url, agent_key)
-        else:
-            _agent_config = _load_config()
-            run_poll_mode(server_url, agent_key)
-        sys.exit(0)
-
-    # ── Normal run (WebSocket server: desktop) ───────────────────────────────
+def _websockets_ok() -> bool:
     try:
         import websockets  # noqa: F401 (only checks it is installed)
+        return True
     except ImportError:
-        logger.error("websockets not installed -- run: pip install websockets")
-        sys.exit(1)
+        return False
 
-    # Load config on startup
+
+def run(argv) -> int:
+    """The command line. Returns the exit code."""
+    global _agent_config
+    if "--install" in argv:
+        target = poll_target(argv)
+        if ("--server" in argv or "--key" in argv or "--poll" in argv) and (target is None or usable_target(*target) is None):
+            print("Usage: python rasova_agent.py --server https://<restaurant>.rasova.net --key <print key> --install")
+            print("  Setup, Printers, The counter PC gives the exact line.")
+            return 1
+        install_autostart(target=usable_target(*target) if target else None, start_now=target is not None)
+        return 0
+
+    if "--install-termux" in argv:
+        install_autostart_termux()
+        return 0
+
+    if "--uninstall" in argv:
+        uninstall_autostart()
+        return 0
+
     _agent_config = _load_config()
-    logger.info("Loaded config from %s (%d outlet(s))",
-                CONFIG_PATH, len(_agent_config.get("printers", {})))
+    todo = plan(argv, _agent_config, _websockets_ok())
 
+    # The queue only, in the foreground: a phone in Termux, or by hand.
+    if poll_target(argv) is not None:
+        server_url, agent_key = todo["queue"]
+        if "--install-boot" in argv:
+            install_autostart_termux_poll(server_url, agent_key)
+        else:
+            run_poll_mode(server_url, agent_key)
+        return 0
+    if "--poll" in argv or "--server" in argv:
+        print("Usage: python rasova_agent.py --server https://your-site.com --key <outlet print key>")
+        return 1
+
+    if todo["queue"] is None and not todo["bridge"]:
+        logger.error("websockets not installed -- run: pip install websockets")
+        return 1
+
+    logger.info("Loaded config from %s (%d outlet(s))", _config_path(), len(_agent_config.get("printers", {})))
     try:
-        asyncio.run(main())
+        if todo["queue"] and todo["bridge"]:
+            run_both(todo["queue"], start_bridge=lambda: asyncio.run(main()))
+        elif todo["queue"]:
+            logger.info("websockets not installed: collecting the print queue only (no local bridge).")
+            QueuePoller(*todo["queue"]).run_forever()
+        else:
+            asyncio.run(main())
     except KeyboardInterrupt:
         logger.info("Rasova Print Agent stopped.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv))

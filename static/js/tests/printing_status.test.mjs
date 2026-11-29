@@ -36,7 +36,8 @@ test("an agent silent for more than two minutes: red, and what to open", () => {
     hint: "Open the Rasova app on this phone and keep it logged in.",
   });
   const desk = describePrinting(state({ agent_seen_seconds: 600 }), { platform: DESKTOP });
-  assert.match(desk.hint, /counter phone, or start the print agent/);
+  // The phone app is paused (27 Nov 2026): a desktop is pointed at the counter PC.
+  assert.match(desk.hint, /counter PC is on .*Setup, Printers/);
   assert.equal(describePrinting(state({ agent_seen_seconds: 120 })).level, "ok", "two minutes exactly is still fine");
 });
 

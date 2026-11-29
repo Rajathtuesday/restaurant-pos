@@ -58,7 +58,7 @@ class PrinterChipTest(BrowserTestCase):
         self.seen(timedelta(minutes=10))
         seen = self.chip(explain=True)
         self.assertEqual(seen["chip"], {"text": "Print app not seen for 10 min", "level": "is-bad"})
-        self.assertIn("counter phone", seen["explain"])
+        self.assertIn("counter PC", seen["explain"])          # the phone app is paused (27 Nov 2026)
 
     def test_bills_stuck_in_the_queue_are_red_on_the_floor_plan_too(self):
         self.seen(timedelta(seconds=5))

@@ -29,7 +29,7 @@ export function describePrinting(state, { platform = {} } = {}) {
   const fresh = seen !== null && seen !== undefined && seen <= AGENT_GONE_SECONDS;
   const openTheApp = platform.android
     ? "Open the Rasova app on this phone and keep it logged in."
-    : "Open the Rasova app on the counter phone, or start the print agent on the computer.";
+    : "Check the counter PC is on and signed in to Windows: Setup, Printers says when its print agent last collected.";
 
   if (state.oldest_seconds !== null && state.oldest_seconds !== undefined && state.oldest_seconds > STUCK_SECONDS) {
     return {
@@ -46,7 +46,7 @@ export function describePrinting(state, { platform = {} } = {}) {
     }
     return platform.ios
       ? { level: "info", text: "Prints from the bill", hint: "On iPhone and iPad the bill opens to print with AirPrint." }
-      : { level: "info", text: "No print app connected", hint: "Set up printing in Setup, Outlet Settings, Printers." };
+      : { level: "info", text: "No print app connected", hint: "Set up the counter PC on Setup, Printers." };
   }
   if (!fresh) {
     return { level: "bad", text: `Print app not seen for ${minutes(seen)}`, hint: openTheApp };

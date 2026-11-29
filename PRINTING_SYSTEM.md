@@ -1187,7 +1187,9 @@ Use this if you can't install the APK (e.g. phone is too old, needs Raspberry Pi
 | `/orders/agent/jobs/` | GET | `X-Agent-Key` header | PrintService / rasova_agent.py | Fetch ≤5 pending jobs |
 | `/orders/agent/done/<id>/` | POST | `X-Agent-Key` header | PrintService / rasova_agent.py | Mark job done |
 | `/orders/agent/failed/<id>/` | POST | `X-Agent-Key` header | PrintService / rasova_agent.py | Record failure |
-| `/agent/rasova_agent.py`, `/agent/rasova_agent_installer.bat` | GET | none | installer, Termux setup | Download the PC/Termux agent |
+| `/agent/rasova_agent.py`, `/agent/rasova_agent_installer.bat` | GET | none | installer, Termux setup | Download the PC/Termux agent (the installer here has a blank address and key) |
+| `/setup/printers/pc-setup/` | GET | Session, owner/manager | Setup, Printers | The installer with this restaurant's address and print key filled in (`rasova_print_setup.bat`) |
+| `/setup/printers/replace-key/` | POST | Session, owner/manager | Setup, Printers | A new print key; the old one is refused (403) from the next poll |
 
 Until 2 Oct 2026 the key was part of the path (`/orders/agent/<key>/jobs/`), which wrote it into every access log; those paths now return 404. Android app 1.1.0+ and PC agent 1.2.0+ use the header.
 
@@ -1195,12 +1197,13 @@ Until 2 Oct 2026 the key was part of the path (`/orders/agent/<key>/jobs/`), whi
 
 | Command | What it does |
 |---------|-------------|
-| `python rasova_agent.py` | WebSocket server mode (port 8765) for desktop |
-| `python rasova_agent.py --server <site> --key <key>` | Polling mode for Android/Pi |
+| `python rasova_agent.py --server <site> --key <key> --install` | The counter PC (1.3.0+): saves the address and key in `agent_config.json`, Windows auto-start at login with a watchdog, and starts it now (what the setup file from Setup, Printers runs) |
+| `python rasova_agent.py` | What the auto-start runs: collects the print queue for the saved address and key (if any) and runs the WebSocket bridge (port 8765, or `RASOVA_AGENT_PORT`) in one process |
+| `python rasova_agent.py --server <site> --key <key>` | Polling mode only, in the foreground, for Android/Pi |
 | `python rasova_agent.py --server <site> --key <key> --install-boot` | Polling mode + Termux auto-start on reboot |
 | `python rasova_agent.py --poll <old url with key>` | Still accepted: the key is taken out of the URL and sent as the header |
-| `python rasova_agent.py --install` | Windows auto-start at login |
-| `python rasova_agent.py --uninstall` | Remove all auto-start |
+| `python rasova_agent.py --install` | Windows auto-start at login (the local bridge only, unless an address and key are already saved) |
+| `python rasova_agent.py --uninstall` | Remove all auto-start, and the saved address and key |
 
 ---
 

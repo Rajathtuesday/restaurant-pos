@@ -75,7 +75,9 @@ printed bill, is in [`NEW_RESTAURANT_SETUP.md`](NEW_RESTAURANT_SETUP.md).
 5. **Payment methods**: turn on Cash, UPI (your UPI ID prints on bills) and/or Card.
 
 Then **Setup, Printers**: type each printer's address, Save, and press **Test print**. Printing needs the Rasova print
-agent on a PC at the counter (or a Rasova box); see [`NEW_RESTAURANT_SETUP.md`](NEW_RESTAURANT_SETUP.md).
+agent on a Windows PC at the counter (or a Rasova box). On that PC, open **Setup, Printers**, press **Download the
+setup** on **The counter PC**, and open the file: the card says "Collecting prints now" within a minute. More in
+[`NEW_RESTAURANT_SETUP.md`](NEW_RESTAURANT_SETUP.md).
 
 You can revisit any of these later from the **Setup** menu; nothing here is a one-time-only step.
 
@@ -250,7 +252,7 @@ Each table has its own printed QR code. When a guest scans it:
 
 **The Rasova Android app** is not offered on rasova.net since 27 Nov 2026. Use Rasova in the phone's browser; printing goes through the print agent on a counter PC (Setup, Printers). On a Rasova box, the app is still on **Connect a device**.
 
-**A printer isn't printing**: open **Setup, Printers**. Each printer's line says when it last printed, or when and why it last failed; press its **Test print**. Check the print agent is running on the counter PC; a browser print popup appears as a fallback if it can't be reached. (On a Rasova box there is no agent: see the next section.)
+**A printer isn't printing**: open **Setup, Printers**. Each printer's line says when it last printed, or when and why it last failed; press its **Test print**. **The counter PC** card on the same page says when the PC's print agent last collected; "Last seen ... ago" means the PC is off, asleep or signed out of Windows. A browser print popup appears as a fallback if it can't be reached. (On a Rasova box there is no agent: see the next section.)
 
 ---
 

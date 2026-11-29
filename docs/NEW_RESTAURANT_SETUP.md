@@ -91,13 +91,16 @@ and the **"Setup 3/5 complete"** badge in the corner shows what is left.
   print**: the row says "Printed. The printer took the test page." To find a printer's address, hold its Feed button
   while switching it on: it prints a page with its IP.
 - **Printing needs one device in the restaurant**, on the same Wi-Fi as the printers, to collect Rasova's print queue:
-  - **A PC at the counter running the Rasova print agent.** Download it on **Setup, Printers, The counter PC**, install
-    Python, then:
-    - bills and KOTs made in **that PC's browser**: run `python rasova_agent.py --install` once (it starts with
-      Windows from then on);
-    - orders taken **on phones** and printed by that PC: run
-      `python rasova_agent.py --server https://copper-tap.rasova.net --key <the outlet's print key>`.
-      The print key is not on any screen yet: ask Rasova for it.
+  - **A Windows PC at the counter running the Rasova print agent.** On that PC, sign in as the owner or a manager,
+    open **Setup, Printers**, and on **The counter PC** press **Download the setup for <the outlet>**. Open the file
+    it gives, `rasova_print_setup.bat`: it installs Python if the PC has none, then the agent, which starts by itself
+    at every Windows sign-in and collects every bill and KOT of this restaurant, whichever phone or PC made it.
+    Within a minute the card says **"Collecting prints now"**; then press **Test print** on each printer.
+    - By hand instead: the card's **Set it up by hand** has the one line to run (with **Copy**), the same thing the
+      file runs: `python rasova_agent.py --server https://copper-tap.rasova.net --key <the print key> --install`.
+    - The file and the line carry the restaurant's **print key**: with it, a computer can collect the restaurant's
+      prints. If it was shared by mistake, or a PC is gone, press **Replace the print key** on the same card; the old
+      key stops at once, and the counter PC prints again after the new setup file runs on it.
     - More detail: [`PRINTER_SETUP.md`](PRINTER_SETUP.md).
   - **Or a Rasova box**, which prints by itself and works without internet: [`BOX_GUIDE.md`](BOX_GUIDE.md).
   - The Android print app is paused and no longer offered on rasova.net (27 November 2026).
@@ -135,7 +138,10 @@ Do this before the first guest, with the printers switched on:
 | "Invalid username or password." | A typo, or capitals | Usernames are lowercase, exactly as given. |
 | "Too many wrong passwords for this name..." | Locked for an hour | The owner or a manager: **Setup, Staff**, **Unlock**. |
 | "That address belongs to another restaurant. You're signed in to ..." | This browser is signed in to a different restaurant | One login per browser: sign out, or use another browser. |
-| A test print stays "Sending a test page..." | Nothing is collecting the queue | Is the print agent running on the counter PC, on the printers' Wi-Fi? |
+| A test print stays "Sending a test page..." | Nothing is collecting the queue | **Setup, Printers, The counter PC** says when its agent last collected. "Not set up yet": run the setup file on the PC. "Last seen ... ago": the PC is off, asleep, or signed out of Windows. |
+| The counter PC card says "Last seen ..." right after a key was replaced | The PC still has the old key | Download the setup again and open it on that PC. |
+| "Connected, but N prints will not print" | The agent collects, the printer takes nothing | The printer is off, out of paper, or on another Wi-Fi; check its address on **Setup, Printers**. |
+| You're signed out, so this screen has stopped updating. | The session ended, or someone signed out in another tab | **Sign in again**: the screen comes back, and anything taken offline is sent. |
 | A test print fails | Wrong address, printer off, or another Wi-Fi | Check the printer's IP page (hold Feed while switching on). |
 | Setup step 2 says "Import failed. Try again." at once | A page from before 28 November | Reload the page. |
 

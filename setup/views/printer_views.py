@@ -17,19 +17,27 @@ what is about stations (which dishes go where, the default, "made as soon
 as sent") and links here for the printer.
 """
 import json
+import logging
+import re
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.demo_restrictions import BLOCKED_MESSAGE, is_demo_trailer
 from box.edition import is_box
+from core import offline_copy
 from core.decorators import role_required, tenant_required
+from printing.services.status import printing_state, replace_agent_key
 from setup.models import KitchenStation
 from setup.services import printers as svc
+
+logger = logging.getLogger("pos.setup")
 
 
 def _station(request, station_id):
@@ -37,16 +45,57 @@ def _station(request, station_id):
 
 
 def page_data(outlet):
-    """What static/js/setup/printers.js reads; 0 stands in for an id."""
+    """What static/js/setup/printers.js reads; 0 stands in for an id. "pc":
+    the counter PC's state when the page was drawn (when its agent last
+    collected, what is waiting); the 8-second notifications answer carries
+    the same facts after that (core/app.js passes them on)."""
     return {
         "box": is_box(),
         "agentHost": (outlet.agent_host or "localhost") if outlet else "localhost",
+        "pc": None if is_box() else printing_state(outlet),
         "urls": {
             "save": reverse("printer_save", args=[0]),
             "test": reverse("printer_test", args=[0]),
             "job_status": reverse("print-job-status", args=[0]),
         },
     }
+
+
+# ── The counter PC: its setup file, its command, its key (28 Nov 2026) ──────
+# The print key was on no screen: the docs said "ask Rasova", and a new
+# restaurant could not get its bills printed without someone at Rasova.
+
+INSTALLER = Path(settings.BASE_DIR) / "agent" / "rasova_agent_installer.bat"
+BLANK_SERVER = 'set "RASOVA_SERVER="'
+BLANK_KEY = 'set "RASOVA_KEY="'
+_HOST = re.compile(r"^[A-Za-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+def restaurant_address(request):
+    """This restaurant's own Rasova address, as the browser reached it
+    (https://spice.rasova.net). The host was checked against ALLOWED_HOSTS
+    already; the shape check keeps anything odd out of a script."""
+    host = request.get_host()
+    if not _HOST.match(host):
+        raise Http404("No address for this restaurant")
+    return f"{request.scheme}://{host}"
+
+
+def setup_command(server, key):
+    """The line that sets a PC up by hand (the same thing the file runs)."""
+    return f"python rasova_agent.py --server {server} --key {key} --install"
+
+
+def personal_installer(server, key):
+    """The Windows setup file with this restaurant's address and key filled
+    in, with Windows line endings. The two blank lines are found exactly, so
+    a change to the template that loses them fails here (and in its test),
+    never as a file that quietly sets nothing up."""
+    text = INSTALLER.read_bytes().decode("utf-8").replace("\r\n", "\n")
+    if text.count(BLANK_SERVER) != 1 or text.count(BLANK_KEY) != 1:
+        raise RuntimeError(f"{INSTALLER} has lost its blank RASOVA_SERVER/RASOVA_KEY lines")
+    text = text.replace(BLANK_SERVER, f'set "RASOVA_SERVER={server}"').replace(BLANK_KEY, f'set "RASOVA_KEY={key}"')
+    return text.replace("\n", "\r\n").encode("utf-8")
 
 
 @login_required
@@ -70,6 +119,7 @@ def printers(request):
     stations = svc.outlet_stations(outlet)
     states = svc.printer_states(outlet, stations)
     profile = outlet.print_profile
+    demo = is_demo_trailer(request)
     return render(request, "setup/printers.html", {
         "outlet": outlet,
         "rows": [{"station": s, "state": states[s.id]} for s in stations],
@@ -78,8 +128,54 @@ def printers(request):
         "bill_inner_margin": profile.bill_inner_margin if profile else 4,
         "margins": svc.MARGINS,
         "is_box": is_box(),
+        # The demo's key stays out of sight: a visitor's PC would collect the demo's prints.
+        "pc_command": "" if is_box() or demo else setup_command(restaurant_address(request), outlet.print_agent_key),
+        "demo": demo,
         "page_data": page_data(outlet),
     })
+
+
+@login_required
+@tenant_required
+@role_required("owner", "manager")
+def printer_installer(request):
+    """The counter PC's setup file for this restaurant: open it on the PC and
+    it installs Python if needed, the print agent, its sign-in start, and
+    starts it collecting this restaurant's prints."""
+    outlet = request.user.outlet
+    if outlet is None or is_box():
+        raise Http404("Printing setup belongs to a restaurant in the cloud")
+    if is_demo_trailer(request):
+        messages.info(request, BLOCKED_MESSAGE)
+        return redirect("setup_printers")
+    body = personal_installer(restaurant_address(request), outlet.print_agent_key)
+    response = HttpResponse(body, content_type="application/octet-stream")
+    response["Content-Disposition"] = 'attachment; filename="rasova_print_setup.bat"'
+    response["Cache-Control"] = "no-store"
+    # It carries the key: the service worker must never keep a copy.
+    response[offline_copy.HEADER] = offline_copy.NEVER
+    logger.info("Print setup file downloaded for outlet %s by %s", outlet.id, request.user.username)
+    return response
+
+
+@login_required
+@tenant_required
+@role_required("owner", "manager")
+@require_POST
+def printer_replace_key(request):
+    """A new print key (a key shared by mistake, a PC that is gone): the old
+    one stops working at once, and the counter PC prints again after the new
+    setup runs on it. Asked first on the page (core/post_actions.js)."""
+    outlet = request.user.outlet
+    if outlet is None or is_box():
+        return JsonResponse({"error": "Printing keys belong to a restaurant in the cloud."}, status=400)
+    if is_demo_trailer(request):
+        return JsonResponse({"error": BLOCKED_MESSAGE}, status=403)
+    replace_agent_key(outlet)
+    logger.info("Print key replaced for outlet %s by %s", outlet.id, request.user.username)
+    messages.success(request, "New print key made. The counter PC stops collecting prints until the new "
+                              "setup runs on it: download it below and open it on that PC.")
+    return JsonResponse({"success": True})
 
 
 def _save_every_printer(request, outlet):

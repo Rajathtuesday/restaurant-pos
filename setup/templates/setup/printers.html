@@ -149,10 +149,51 @@
   {% else %}
   {# The phone app's card (install it, scan to connect) stood here until 27 Nov 2026, when the app #}
   {# download came off rasova.net: work on the Android app is paused. #}
-  <section class="pr-card">
-    <h2 class="pr-name">The counter PC</h2>
-    <p class="pr-hint">Printing needs the Rasova print agent running on a PC on the same Wi-Fi as the printers:
-      <a href="{% url 'agent_download' 'rasova_agent.py' %}" download>download it here</a>.</p>
+  <section class="pr-card pr-pc" id="counter-pc">
+    <div class="pr-head">
+      <div>
+        <h2 class="pr-name">The counter PC</h2>
+        <p class="pr-role">Collects every bill and KOT from Rasova and sends it to the printers above</p>
+      </div>
+      {# Drawn by static/js/setup/counter_pc.js from the agent's last visit, and kept up to date. #}
+      <p class="pr-state is-none" id="pcState" role="status" aria-live="polite"></p>
+    </div>
+    <ol class="pr-steps">
+      <li>On a Windows PC on the same Wi-Fi as the printers, sign in to Rasova and open this page.</li>
+      <li>
+        {% if demo %}
+        <span class="pr-hint">The setup file is not given out in the demo.</span>
+        {% else %}
+        <a class="pr-btn pr-btn-main" href="{% url 'printer_installer' %}" download>Download the setup for {{ outlet.name }}</a>
+        {% endif %}
+      </li>
+      <li>Open the downloaded file, <strong>rasova_print_setup.bat</strong>. It installs Python if the PC has none,
+        then the Rasova print agent, which starts by itself at every Windows sign-in and collects this restaurant's
+        prints. The line above says "Collecting prints now" within a minute; then press Test print on a printer.</li>
+    </ol>
+    {% if pc_command %}
+    <details class="pr-more">
+      <summary>Set it up by hand</summary>
+      <p class="pr-hint">With Python on the PC, download <a href="{% url 'agent_download' 'rasova_agent.py' %}" download>rasova_agent.py</a>,
+        then run this in the same folder:</p>
+      <div class="pr-command">
+        <code id="pcCommand">{{ pc_command }}</code>
+        <button type="button" class="pr-btn" data-action="pc.copy">Copy</button>
+      </div>
+      <p class="pr-result" id="pcCopied" aria-live="polite"></p>
+    </details>
+    {% endif %}
+    <p class="pr-hint">The setup file and the line carry this restaurant's print key: with it, a computer can collect
+      the restaurant's bills and KOTs. Keep them to yourself.</p>
+    {% if not demo %}
+    <div class="pr-actions">
+      <button type="button" class="pr-btn pr-btn-quiet" data-action="post" data-url="{% url 'printer_replace_key' %}"
+              data-confirm="Replace the print key?"
+              data-confirm-text="The old key stops working at once: the counter PC stops collecting prints until you download the new setup and open it on that PC."
+              data-confirm-button="Replace the key">Replace the print key</button>
+    </div>
+    <p class="pr-hint">For a key shared by mistake, or a PC that is gone.</p>
+    {% endif %}
   </section>
   {% endif %}
 </div>

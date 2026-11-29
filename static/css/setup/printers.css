@@ -66,3 +66,14 @@ html.dark .pr-page, body.dark .pr-page { --pr-ok: #4ade80; --pr-bad: #f87171; --
 .pr-every .pr-name { margin-bottom: .25rem; }
 
 .pr-empty { color: var(--text-muted); font-size: .9rem; }
+
+/* The counter PC (setup.views.printer_views: its setup file, its command, its key). */
+a.pr-btn { display: inline-flex; align-items: center; text-decoration: none; }
+.pr-steps { margin: 0; padding-left: 1.2rem; font-size: .85rem; line-height: 1.55; display: grid; gap: .6rem; }
+.pr-steps .pr-btn { margin-top: .15rem; }
+.pr-command { display: flex; gap: .5rem; align-items: stretch; flex-wrap: wrap; margin-top: .5rem; }
+.pr-command code {
+  flex: 1 1 16rem; min-width: 0; padding: .55rem .65rem; font-family: 'Space Mono', monospace; font-size: .75rem;
+  line-height: 1.5; color: var(--text-main); background: var(--input-bg, transparent);
+  border: 1px solid var(--border-color); overflow-wrap: anywhere; word-break: break-all; user-select: all;
+}
