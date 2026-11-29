@@ -57,6 +57,7 @@ static/js/live_orders/ the live orders board: board.js (the tickets as markup, f
 static/js/order_history/ order history's detail panel: detail.js (the panel as markup, escaped), index.js (open, refund form, approve and reject in Rasova's sheets, redraw by the order's id)
 static/js/setup/offers.js, offer_example.js  Setup, Offers: the form, Edit, and the example bill (offer_example.js, pure, the cart's own offer engine and tax sums)
 static/js/setup/stations.js, station_agent.js  Setup, Kitchen Stations: the station cards, print mode, remove in Rasova's sheet; station_agent.js is the print agent's WebSocket (status, Test Print, network scan)
+static/js/setup/printers.js, counter_pc.js  Setup, Printers: each printer's Save, Test print and Find printers; counter_pc.js is The counter PC card's line (when the agent last collected, from page-data and then every notifications answer, passed on by core/app.js as a "rasova:printing" event) and its Copy
 static/js/inventory/purchase_orders.js, po_parts.js  Purchase orders: the New / Edit and Receive drawers; po_parts.js holds the sums and checks
 static/js/menu/management.js, manage_parts.js  Menu management, both pages (full and cafe/franchise): dish form, availability, station, recipe lines, AI imports, branch sync, search; manage_parts.js holds the form fields, polling and the file post
 static/js/<page>/    phase 2: one folder per remaining page, as above

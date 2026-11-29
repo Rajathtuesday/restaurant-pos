@@ -272,23 +272,42 @@ table of a merge (`unmerge_around`) and ends every merge connected to it.
 ## 8. Printing
 
 ```
-the server queues a PrintJob (ESC/POS bytes, the printer's IP)
-     |  every 2 s: GET /orders/agent/jobs/  (header X-Agent-Key = the outlet's secret)
+every print: a bill, a KOT, the payment strip, a reprint, a test page
+     |  PrintingService builds the ESC/POS bytes; on rasova.net it queues a PrintJob
+     |  with the station printer's address (on a box it sends them to the printer itself)
      v
-a print app on the restaurant's network
-  - the PC agent (agent/rasova_agent.py): the way since 27 Nov 2026, or Termux on a phone
-  - the Rasova Android app (a foreground service): paused, not offered on rasova.net since 27 Nov 2026
-     |  TCP 9100 on the restaurant's Wi-Fi
+the print queue (per outlet)
+     |  every 2 s: GET /orders/agent/jobs/  (header X-Agent-Key = the outlet's print key)
      v
-the thermal printer --> the app reports done, or failed with the reason
+the print agent on the counter PC (agent/rasova_agent.py 1.3.0), on the restaurant's Wi-Fi
+     |  TCP 9100
+     v
+the thermal printer --> the agent reports done, or failed with the reason
 ```
 
-The server cannot reach a printer inside a restaurant, so the print app asks for work.
+The server cannot reach a printer inside a restaurant, so the agent asks for work. Until
+29 Nov 2026 only a phone's bill and a Test print went into the queue; every KOT, payment
+strip, PC Print bill and reprint was sent from the server's own worker to the printer's
+address and never printed on rasova.net. Now every server-side print goes through the
+queue (`PrintingService.for_station`, "Where the bytes go" in
+`printing/services/printing_service.py`).
+
+Setting up the counter PC needs nobody from Rasova: **Setup, Printers, The counter PC**
+gives the setup file for this restaurant (the Windows installer with its address and print
+key filled in: Python if needed, the agent, its start at every Windows sign-in with a
+watchdog), the same line to run by hand, a line that says when the agent last collected,
+and **Replace the print key**. The agent also runs a local bridge on the PC
+(`ws://localhost:8765`: Find printers, a USB printer, a bill printed from that PC's
+browser). The Android app (a foreground service) is paused and not offered on rasova.net
+since 27 Nov 2026.
+
 An idle ask costs one Redis read. The server records when an agent last asked, and the
 billing, floor plan and token screens show a printer chip (ready, not seen for N minutes,
 jobs stuck, last print failed). Setup's Test Print waits for the printer's real result.
 Strip mode (QSR): bill, partial cut, each KOT, full cut. On an iPhone the bill page
-opens for AirPrint. On the Box, the Box prints straight to the printers.
+opens for AirPrint. On the Box, the Box prints straight to the printers. A Docker rig with
+two pretend printers and a counter PC, to try it all from a phone:
+`md_files/eli5_docker_print_rig_2026-11-29.html` (local only).
 `python manage.py preview_print <order_id>` shows the exact output without a printer.
 Details: `PRINTING_SYSTEM.md`, `docs/PRINTER_SETUP.md`.
 
@@ -548,8 +567,8 @@ Other docs in `docs/`: `USER_MANUAL.md`, `SUBSCRIPTION_TIERS.md`, `MARKET_COMPAR
 - **A large surface for no customers**: many apps and features to keep working by one
   person; which to cut is an open plan (P2).
 - Not yet done on the server: an outside monitor on `/health/` with `HEALTH_TOKEN`, a
-  rehearsed restore, confirming Sentry, a separate development R2 bucket, adding
-  `ANTHROPIC_API_KEY`.
+  rehearsed restore, confirming Sentry, a separate development R2 bucket.
+  (`ANTHROPIC_API_KEY` is set: seen in the production check of 28 Nov 2026.)
 - The three deal blockers: payment gateway (not started), offline mode (orders and cash
   queue offline; printing does not), setup under 30 minutes (not measured end to end).
 - Owner decisions pending: a served dish could become editable with a manager's PIN; a

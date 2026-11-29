@@ -57,20 +57,33 @@ change the address). Wait two minutes, then come back to this page.
 **How to tell:** the printer chip on the billing screen is not green; tap it,
 it says what is wrong. `/health/`'s `printing` line says how many jobs wait.
 
+Every print (bill, KOT, payment strip, reprint, test page) waits in the
+outlet's print queue until the print agent on the counter PC collects it
+(since 29 Nov 2026; on a Rasova box the box prints by itself).
+
 In the restaurant, first (most printing faults are here, not on the server):
 
 1. The printer: on, paper in, cover shut, its light steady.
-2. The phone that prints (the Rasova app): open the app, same Wi-Fi as the
-   printer, not in battery saver. Then Setup > Printers > **Test Print**.
+2. **Setup > Printers > The counter PC** says when the PC's agent last
+   collected. "Last seen ... ago": the PC is off, asleep, or signed out of
+   Windows; switch it on and sign in, the agent starts by itself. "Not set
+   up yet" (or right after **Replace the print key**): on that PC, download
+   the setup from the same card and open it. "Connected, but N prints will
+   not print": the printer, its address on Setup > Printers, or its Wi-Fi.
+3. Then **Test print** on each printer.
+4. The agent's own log on the PC: `notepad %APPDATA%\Rasova\agent.log`.
 
-On the server, only if test prints never arrive:
+On the server, only if test prints never arrive while the card says
+"Collecting prints now":
 
 ```bash
 sudo systemctl status celery --no-pager | grep Active:
 tail -40 logs/celery.log
+grep "PrintJob\|agent" logs/pos.log | tail -20
 ```
 
-`sudo systemctl restart celery` if it is not running.
+`sudo systemctl restart celery` if it is not running (a KOT is put in the
+queue by the worker).
 
 **Meanwhile:** the bill page prints through the phone's or the laptop's own
 browser (the receipt page opens). Service goes on; the kitchen can read KOTs

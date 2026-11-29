@@ -7,6 +7,12 @@ the source of truth.
 
 ---
 
+## 2026-11-29: The docs say how printing works now
+
+- `docs/RASOVA.md` section 8: every print goes through the queue on rasova.net (since the KOT fix), the counter PC is set up from Setup, Printers, the agent's local bridge; the server list no longer asks for `ANTHROPIC_API_KEY` (set, seen 28 Nov).
+- `docs/RUNBOOK.md` "Printing stopped": what the counter PC card says and what to do for each, the agent's own log, and the server's lines (it pointed at the paused phone app).
+- `docs/FRONTEND.md`: `static/js/setup/printers.js` and `counter_pc.js`. `docs/TESTING_STRATEGY.md`: the real-agent test and why it sits on `BrowserTestCase`.
+
 ## 2026-11-29: KOTs print on rasova.net
 
 Found building the Docker print rig (two pretend printers and a counter PC, `md_files/counter_pc_docker_test/`): on rasova.net a KOT never reached a kitchen or bar printer. On his "yes fix the kot printing please do what is necessary".
