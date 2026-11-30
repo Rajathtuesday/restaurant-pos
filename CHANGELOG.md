@@ -7,6 +7,20 @@ the source of truth.
 
 ---
 
+## 2026-11-30: Only an owner or manager is handed the print key, and the home page says only what is true
+
+From the pub trial plan (`md_files/rasova_pub_trial_plan_2026-11-30.html`, decisions D5 and D6), on his "1 and replace most popular, do other things which are important".
+
+### Fixed
+- **The print key is on an owner's or manager's pages only.** Every signed-in page carried the outlet's print key in its page data (for the paused Android app's print service), so any waiter could read it from the page source, and with it collect the restaurant's prints from any computer. Now a page carries it only for the people Setup, Printers lets in, asked of that view's own role check (`core.decorators.may`), so the two can never disagree. After installing Rasova on an Android phone, someone without the key is told the owner or a manager sets printing up on Setup, Printers, instead of being shown a command with `--key 'undefined'` (`printingSetup` in `static/js/core/pwa.js`).
+- **The home page claims only what is true.** "Now Live in Bengaluru" (no restaurant is live yet) is now "Now taking our first restaurants in Bengaluru", and the Growth plan's "Most Popular" (nobody is on it) is now "For 2 to 3 outlets". "Now live" comes back the day a restaurant pays.
+- **The comparison tables say nothing untrue about other systems** (home page and /compare/). "Dated, desktop-only" is gone (Petpooja alone runs on Android and the web), and the other column now reads "Often a yearly plan", "A support desk or call centre", "Typed in by you or their team", "Varies by plan" and "Often a paid add-on", in line with the compare page's own founder note.
+- **Secondary text on the six public pages can be read.** Labels, notes, table cells and the footer were white at 20 to 55% on the near-black page, under the 4.5:1 contrast normal text needs; every white text colour is now at least 60% (about 7:1, on the lighter panels too).
+- **The public pages load their fonts from Rasova**, not Google: the same files the app already uses (`static/vendor/fonts/fonts.css`), so a visitor's browser no longer tells Google who visits, and there is one server fewer before the first paint.
+- **The two "Get Started" links say which plan they are for** to a screen reader ("Get started with the Solo plan", "... Growth plan").
+
+Tests that fail on the old code: `printing.tests.KeySecurityTests.test_only_the_people_who_set_printing_up_are_handed_the_key` (every role, and a waiter's real page), five in `core.tests.test_public_pages`, and one in `static/js/tests/core.test.mjs`.
+
 ## 2026-11-29: A test that failed when two answers fell in different seconds
 
 GitHub's run for `9e4a048` failed on one test, so the KOT fix was not deployed. `orders.tests.test_order_request_id` sent a walk-in order twice and compared the two answers' order-status tokens as text; each token is signed when it is sent, with that second in it, so the two differ whenever the answers straddle a second (they did on GitHub's slower runner). The app was right: both are valid links to the same order. The test now sends the copy a second later every time, as an offline replay is, and checks that both tokens open the same order; the old text comparison fails that every time.

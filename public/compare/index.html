@@ -50,7 +50,7 @@
 }
 </script>
 
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
 <style>
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -89,7 +89,7 @@ nav {
 .nav-diamond-inner { width: 14px; height: 14px; background: var(--black); }
 .nav-logo-text { font-family: 'DM Serif Display', serif; font-size: 1.4rem; color: var(--white); letter-spacing: 1px; }
 .nav-links { display: flex; align-items: center; gap: 2.5rem; list-style: none; }
-.nav-links a { text-decoration: none; font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.5); font-weight: 500; transition: color 0.2s; }
+.nav-links a { text-decoration: none; font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.6); font-weight: 500; transition: color 0.2s; }
 .nav-links a:hover { color: var(--gold); }
 .nav-cta { background: var(--gold) !important; color: var(--black) !important; padding: 0.6rem 1.6rem !important; font-weight: 700 !important; letter-spacing: 1px !important; }
 .nav-cta:hover { background: var(--gold-light) !important; }
@@ -103,9 +103,9 @@ nav {
   text-align: center;
 }
 .breadcrumbs {
-  font-size: 0.75rem; letter-spacing: 1px; color: rgba(255,255,255,0.35); margin-bottom: 1.5rem;
+  font-size: 0.75rem; letter-spacing: 1px; color: rgba(255,255,255,0.6); margin-bottom: 1.5rem;
 }
-.breadcrumbs a { color: rgba(255,255,255,0.5); text-decoration: none; }
+.breadcrumbs a { color: rgba(255,255,255,0.6); text-decoration: none; }
 .breadcrumbs a:hover { color: var(--gold); }
 .page-header h1 {
   font-family: 'DM Serif Display', serif;
@@ -115,7 +115,7 @@ nav {
 }
 .page-header h1 em { color: var(--gold); font-style: italic; }
 .page-header .lede {
-  font-size: 1.05rem; line-height: 1.7; color: rgba(255,255,255,0.55);
+  font-size: 1.05rem; line-height: 1.7; color: rgba(255,255,255,0.6);
   max-width: 640px; margin: 0 auto;
 }
 
@@ -137,12 +137,12 @@ nav {
 .vs-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
 .vs-table th { padding: 1.2rem 1.5rem; font-size: 0.65rem; letter-spacing: 3px; text-transform: uppercase; font-weight: 700; text-align: left; border-bottom: 1px solid var(--border); }
 .vs-table th.rasova { color: var(--gold); }
-.vs-table th.others { color: rgba(255,255,255,0.4); }
+.vs-table th.others { color: rgba(255,255,255,0.6); }
 .vs-table td { padding: 1rem 1.5rem; font-size: 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: top; line-height: 1.5; }
 .vs-table td.feature { color: rgba(255,255,255,0.6); }
 .vs-table td.rasova { color: var(--gold); font-weight: 600; }
-.vs-table td.others { color: rgba(255,255,255,0.45); }
-.table-note { font-size: 0.78rem; color: rgba(255,255,255,0.3); margin-top: 1.2rem; line-height: 1.6; }
+.vs-table td.others { color: rgba(255,255,255,0.6); }
+.table-note { font-size: 0.78rem; color: rgba(255,255,255,0.6); margin-top: 1.2rem; line-height: 1.6; }
 
 /* ── FAIR SECTION ── */
 .fair-note {
@@ -155,7 +155,7 @@ nav {
 .founder-section { padding: 80px 4rem; max-width: 900px; margin: 0 auto; text-align: center; }
 .founder-quote { font-family: 'DM Serif Display', serif; font-size: clamp(1.3rem, 2.5vw, 1.8rem); line-height: 1.5; color: rgba(255,255,255,0.8); max-width: 640px; margin: 1.5rem auto; font-style: italic; }
 .founder-quote em { color: var(--gold); }
-.founder-name { font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,0.3); margin-top: 1.5rem; }
+.founder-name { font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-top: 1.5rem; }
 
 /* ── FINAL CTA ── */
 .final-cta { background: var(--gold); padding: 90px 4rem; text-align: center; position: relative; overflow: hidden; }
@@ -170,8 +170,8 @@ nav {
 footer { background: var(--black); border-top: 1px solid var(--border); padding: 3rem 4rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
 .footer-left { font-family: 'DM Serif Display', serif; font-size: 1.3rem; color: var(--white); }
 .footer-left span { color: var(--gold); }
-.footer-right { font-size: 0.75rem; color: rgba(255,255,255,0.2); letter-spacing: 1px; }
-.footer-login { font-size: 0.75rem; color: rgba(255,255,255,0.3); text-decoration: none; letter-spacing: 1px; transition: color 0.2s; }
+.footer-right { font-size: 0.75rem; color: rgba(255,255,255,0.6); letter-spacing: 1px; }
+.footer-login { font-size: 0.75rem; color: rgba(255,255,255,0.6); text-decoration: none; letter-spacing: 1px; transition: color 0.2s; }
 .footer-login:hover { color: var(--gold); }
 
 /* ── ANIMATIONS ── */
@@ -193,13 +193,13 @@ footer { background: var(--black); border-top: 1px solid var(--border); padding:
 .type-card { background: var(--dark); padding: 2rem 1.6rem; text-decoration: none; color: var(--white); transition: background 0.3s; display: block; }
 .type-card:hover { background: #1a1a1a; }
 .type-card .type-name { font-family: 'DM Serif Display', serif; font-size: 1.35rem; margin-bottom: 0.5rem; }
-.type-card .type-desc { font-size: 0.82rem; color: rgba(255,255,255,0.45); line-height: 1.6; margin-bottom: 1rem; }
+.type-card .type-desc { font-size: 0.82rem; color: rgba(255,255,255,0.6); line-height: 1.6; margin-bottom: 1rem; }
 .type-card .type-link { font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); font-weight: 700; }
 @media (max-width: 900px) { .types-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .types-grid { grid-template-columns: 1fr; } }
 .footer-solutions { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0.6rem 1.8rem; align-items: center; padding-bottom: 1.4rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--border-light); }
 .footer-solutions span { font-size: 0.65rem; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); font-weight: 700; }
-.footer-solutions a { font-size: 0.8rem; color: rgba(255,255,255,0.5); text-decoration: none; transition: color 0.2s; }
+.footer-solutions a { font-size: 0.8rem; color: rgba(255,255,255,0.6); text-decoration: none; transition: color 0.2s; }
 .footer-solutions a:hover { color: var(--gold); }
 @media (max-width: 700px) { .footer-solutions { justify-content: center; } }
 </style>
@@ -257,32 +257,27 @@ footer { background: var(--black); border-top: 1px solid var(--border); padding:
       <tr>
         <td class="feature">Contract</td>
         <td class="rasova">Month-to-month, cancel anytime</td>
-        <td class="others">Annual lock-in</td>
+        <td class="others">Often a yearly plan</td>
       </tr>
       <tr>
         <td class="feature">Support</td>
         <td class="rasova">Founder on WhatsApp</td>
-        <td class="others">Ticket queue, days wait</td>
+        <td class="others">A support desk or call centre</td>
       </tr>
       <tr>
         <td class="feature">Menu Onboarding</td>
         <td class="rasova">AI import, 60 seconds</td>
-        <td class="others">Manual entry, hours</td>
+        <td class="others">Typed in by you or their team</td>
       </tr>
       <tr>
         <td class="feature">GST Reports</td>
         <td class="rasova">CSV, GSTR-1 ready</td>
-        <td class="others">Limited or paid add-on</td>
+        <td class="others">Varies by plan</td>
       </tr>
       <tr>
         <td class="feature">QR Digital Menu</td>
         <td class="rasova">Built-in, no extra app</td>
-        <td class="others">Separate subscription</td>
-      </tr>
-      <tr>
-        <td class="feature">UI / Device Support</td>
-        <td class="rasova">Any device, modern UI</td>
-        <td class="others">Dated, desktop-only</td>
+        <td class="others">Often a paid add-on</td>
       </tr>
     </tbody>
   </table>

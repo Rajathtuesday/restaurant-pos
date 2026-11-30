@@ -301,6 +301,12 @@ and **Replace the print key**. The agent also runs a local bridge on the PC
 browser). The Android app (a foreground service) is paused and not offered on rasova.net
 since 27 Nov 2026.
 
+The print key is a secret: with it, any computer on the internet collects the restaurant's
+prints. Only the people Setup, Printers lets in (owner and manager) ever see it: on that
+page, and in their own pages' data for the Android app (`core/context_processors.py`
+`_sets_up_printing`, which asks the Printers view's own role check). A waiter's or cashier's
+page does not carry it (until 30 Nov 2026 every signed-in page did).
+
 An idle ask costs one Redis read. The server records when an agent last asked, and the
 billing, floor plan and token screens show a printer chip (ready, not seen for N minutes,
 jobs stuck, last print failed). Setup's Test Print waits for the printer's real result.

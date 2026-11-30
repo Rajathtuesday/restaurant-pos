@@ -481,6 +481,35 @@ class KeySecurityTests(PrintQueueBase):
             self.assertIsNone(re.search(r"/orders/agent/[^\s\"'`]*\$\{", script.read_text(encoding="utf-8", errors="ignore")),
                               f"{script.name} builds an agent address with a value in it")
 
+    def test_only_the_people_who_set_printing_up_are_handed_the_key(self):
+        """The key prints to the restaurant's printers from anywhere on the
+        internet. Until 30 Nov 2026 every signed-in page carried it, so any
+        waiter could read it from the page source. Now a page carries it only
+        for the roles that may open Setup, Printers, who see it there anyway
+        (the setup command); for anyone else it is not on the page at all."""
+        from django.test import RequestFactory
+        from core.context_processors import frontend
+        key = str(self.outlet.print_agent_key)
+        handed = {}
+        for role, _label in User.ROLE_CHOICES:
+            user = User.objects.create_user(
+                username=f"pq_page_{role}", password="testpass",
+                tenant=self.tenant, outlet=self.outlet, role=role,
+            )
+            request = RequestFactory().get("/dashboard/", HTTP_HOST="testserver")
+            request.user, request.session = user, {}
+            handed[role] = frontend(request)["rasova_page"].get("agent_key")
+        self.assertEqual({role for role, given in handed.items() if str(given) == key}, {"owner", "manager"})
+        self.assertEqual({role for role, given in handed.items() if given}, {"owner", "manager"})
+
+        # and on a real page a waiter opens, the key appears nowhere
+        waiter = User.objects.get(username="pq_page_waiter")
+        self.client.force_login(waiter)
+        page = self.client.get("/tables/", follow=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('id="rasova-data"', page.content.decode())
+        self.assertNotIn(key, page.content.decode())
+
 
 # ── Tenant isolation (new tenant_id filter) ───────────────────────────────────
 

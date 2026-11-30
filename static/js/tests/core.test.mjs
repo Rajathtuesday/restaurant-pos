@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { csrfToken } from "../core/csrf.js";
 import { pageData } from "../core/page_data.js";
 import { detectPlatform, startAndroidPrinting } from "../core/platform.js";
+import { printingSetup } from "../core/pwa.js";
 
 const CHROME_WIN = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36";
 const CHROME_ANDROID = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36";
@@ -85,4 +86,21 @@ test("page data is the JSON block, or an empty object", () => {
   assert.deepEqual(pageData("rasova-data", doc), { authenticated: true, agent_host: "10.0.0.5" });
   assert.deepEqual(pageData("missing", doc), {});
   assert.deepEqual(pageData("rasova-data", { getElementById: () => ({ textContent: "not json" }) }), {});
+});
+
+test("after installing, an Android phone without the print key is told who sets printing up", () => {
+  // Only an owner's or manager's pages carry the key (core/context_processors.py).
+  // A waiter's phone used to be shown the Termux command with --key 'undefined'.
+  const android = { android: true };
+  const staff = printingSetup({ platform: android, serverUrl: "https://pub.rasova.net", agentKey: undefined });
+  const words = staff.steps.join(" ");
+  assert.doesNotMatch(words, /undefined|--key/);
+  assert.match(words, /Setup, Printers/);
+  assert.equal(staff.canTest, false);
+
+  const manager = printingSetup({ platform: android, serverUrl: "https://pub.rasova.net", agentKey: "k-123" });
+  assert.match(manager.steps.join(" "), /--server 'https:\/\/pub\.rasova\.net' --key 'k-123' --install-boot/);
+
+  assert.equal(printingSetup({ platform: {}, serverUrl: "u", agentKey: undefined }).canTest, true);
+  assert.match(printingSetup({ platform: { ios: true }, serverUrl: "u" }).title, /iOS/);
 });

@@ -42,6 +42,14 @@ def _own_host(request):
         return settings.CANONICAL_HOST
 
 
+def _sets_up_printing(user):
+    """True for the people Setup, Printers lets in, asked of that page's own
+    role check (core.decorators.may), so the two never disagree."""
+    from core.decorators import may
+    from setup.views.printer_views import printers
+    return may(user, printers)
+
+
 def frontend(request):
     """What every page's scripts need from the server, rendered once by
     base.html as {{ rasova_page|json_script:"rasova-data" }} and read by
@@ -64,11 +72,14 @@ def frontend(request):
         "server_url": (request.scheme if box else "https") + "://" + _own_host(request),
         "agent_host": (getattr(outlet, "agent_host", None) or "localhost") if outlet is not None else "localhost",
     }
-    if outlet is not None and not box:
+    if outlet is not None and not box and _sets_up_printing(user):
         # The outlet's agent key, for the Android app's print service. It
         # travels to the server in a header, never in a URL (printing/views.py).
         # Not on a box: the box prints its own queue (box/print_queue.py), so
-        # a phone there has nothing to collect.
+        # a phone there has nothing to collect. Only for the people who may
+        # open Setup, Printers (who see the key there anyway): the key prints
+        # to the restaurant's printers from anywhere, and until 30 Nov 2026
+        # every waiter's page carried it.
         page["agent_key"] = getattr(outlet, "print_agent_key", "") or ""
     # An Android app older than the server needs: base.html shows the
     # "update the app" banner (core/app_version.py).

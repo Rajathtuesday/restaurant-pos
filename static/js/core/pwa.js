@@ -44,6 +44,60 @@ function pingAgent(host, timeoutMs) {
   });
 }
 
+/*
+ * What the sheet after installing says about printing on this device:
+ * {title, steps (HTML), canTest}. An Android phone collects prints with the
+ * outlet's print key, which only an owner's or manager's pages carry
+ * (core/context_processors.py); anyone else is told who can set it up,
+ * never shown a command with no key in it.
+ */
+export function printingSetup({ platform, serverUrl, agentKey }) {
+  if (platform.android && !agentKey) {
+    return {
+      title: "Printing from this phone",
+      steps: [
+        "Printing is set up by the owner or a manager, on <strong>Setup, Printers</strong>",
+        "Ask them to set up this phone or the counter PC",
+      ],
+      canTest: false,
+    };
+  }
+  if (platform.android) {
+    const cmd1 = "pkg install python &amp;&amp; pip install requests";
+    const cmd2 = `python rasova_agent.py --server '${serverUrl}' --key '${agentKey}' --install-boot`;
+    return {
+      title: "Enable printing: 3 steps, once only",
+      steps: [
+        'Install <strong>Termux</strong> from <a href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener">F-Droid</a> &amp; <strong>Termux:Boot</strong>',
+        `In Termux: <code>${cmd1}</code>`,
+        `Copy <strong>rasova_agent.py</strong> to the phone, then run:<br><code class="pwa-sheet__cmd">${cmd2}</code>`,
+        "Android Settings, Apps, Termux, Battery: <strong>Unrestricted</strong>",
+      ],
+      canTest: false, // polling mode: no local WebSocket to test
+    };
+  }
+  if (platform.ios) {
+    return {
+      title: "Printing on iOS",
+      steps: [
+        "Rasova will open the receipt in a new tab when you print",
+        "Use <strong>Share, then Print</strong> to send to AirPrint printers",
+        "No extra app needed",
+      ],
+      canTest: false,
+    };
+  }
+  return {
+    title: "Enable printing on this device",
+    steps: [
+      'Download <a href="/agent/rasova_agent.py" download><strong>rasova_agent.py</strong></a> and place it anywhere',
+      "Run: <code>pip install websockets && python rasova_agent.py --install</code>",
+      "The agent will start automatically at every login",
+    ],
+    canTest: true,
+  };
+}
+
 export function setupInstallPrompt({
   platform,
   serverUrl,
@@ -110,39 +164,7 @@ export function setupInstallPrompt({
   function showPostInstallSheet() {
     if (storage.getItem("rasova_agent_setup_done")) return;
     if (platform.nativeAndroid) return; // the app prints by itself
-    const p = platform;
-
-    let title;
-    let steps;
-    let canTest;
-    if (p.android) {
-      title = "Enable printing: 3 steps, once only";
-      const cmd1 = "pkg install python &amp;&amp; pip install requests";
-      const cmd2 = `python rasova_agent.py --server '${serverUrl}' --key '${agentKey}' --install-boot`;
-      steps = [
-        'Install <strong>Termux</strong> from <a href="https://f-droid.org/packages/com.termux/" target="_blank" rel="noopener">F-Droid</a> &amp; <strong>Termux:Boot</strong>',
-        `In Termux: <code>${cmd1}</code>`,
-        `Copy <strong>rasova_agent.py</strong> to the phone, then run:<br><code class="pwa-sheet__cmd">${cmd2}</code>`,
-        "Android Settings, Apps, Termux, Battery: <strong>Unrestricted</strong>",
-      ];
-      canTest = false; // polling mode: no local WebSocket to test
-    } else if (p.ios) {
-      title = "Printing on iOS";
-      steps = [
-        "Rasova will open the receipt in a new tab when you print",
-        "Use <strong>Share, then Print</strong> to send to AirPrint printers",
-        "No extra app needed",
-      ];
-      canTest = false;
-    } else {
-      title = "Enable printing on this device";
-      steps = [
-        'Download <a href="/agent/rasova_agent.py" download><strong>rasova_agent.py</strong></a> and place it anywhere',
-        "Run: <code>pip install websockets && python rasova_agent.py --install</code>",
-        "The agent will start automatically at every login",
-      ];
-      canTest = true;
-    }
+    const { title, steps, canTest } = printingSetup({ platform, serverUrl, agentKey });
 
     const sheet = doc.createElement("div");
     sheet.id = "post-install-sheet";
