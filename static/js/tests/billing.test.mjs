@@ -110,11 +110,32 @@ test("a parcel wish shows what the server will charge: per item, flat, or the di
   flat.toggle(null);
   assert.equal(flat.chargeFor(TWO_PANEER_ONE_TEA), 10, "once per order");
 
-  // A dish with its own charge: only such dishes are charged, whatever the outlet's mode.
+  // Every packed dish pays: a dish's own charge, else the outlet's (30 Nov 2026:
+  // the dish without its own used to pay nothing next to one that had one).
   const own = [{ id: 1, quantity: 2, parcel_charge: 7 }, { id: 2, quantity: 1, parcel_charge: 0 }];
-  assert.equal(perItem.chargeFor(own), 14);
-  assert.equal(flat.chargeFor(own), 14);
+  assert.equal(perItem.chargeFor(own), 24, "2 x 7, and 10 for the other");
+  assert.equal(flat.chargeFor(own), 24, "2 x 7, and the once-per-order 10 for the other");
   assert.equal(flat.rate, 10, "the button still offers the outlet's rate");
+});
+
+test("a dish ticked Pack as Takeaway carries the parcel charge without the button", () => {
+  // Seen on tuesdays.rasova.net, 30 Nov 2026: a ticked Lager Pint showed no parcel charge.
+  const cart = [{ id: 1, quantity: 2, parcel_charge: 0 }, { id: 2, quantity: 1, parcel_charge: 0, is_takeaway: true }];
+  const perItem = createParcel({ rate: 20, perItem: true, api: {}, toggleUrl: URLS.toggle_parcel });
+  assert.equal(perItem.on, false, "the whole order is not packed");
+  assert.equal(perItem.chargeFor(cart), 20, "only the packed dish pays, not the table");
+  const flat = createParcel({ rate: 30, perItem: false, api: {}, toggleUrl: URLS.toggle_parcel });
+  assert.equal(flat.chargeFor([...cart, { id: 3, quantity: 4, parcel_charge: 0, is_takeaway: true }]), 30, "once");
+});
+
+test("on an order that exists, the cart shows what its packed dishes add", () => {
+  const parcel = createParcel({ rate: 30, perItem: false, api: {}, toggleUrl: URLS.toggle_parcel });
+  const newDish = [{ id: 4, quantity: 1, parcel_charge: 0, is_takeaway: true }];
+  parcel.syncFrom({ order_id: 5, parcel_on: false, parcel_amount: 30, parcel_flat_paid: true });
+  assert.equal(parcel.chargeFor(newDish), 0, "the once-per-order charge is already in the order's");
+  assert.equal(parcel.chargeFor([]), 0, "and an empty cart shows none of the order's");
+  parcel.syncFrom({ order_id: 6, parcel_on: false, parcel_amount: 12, parcel_flat_paid: false });
+  assert.equal(parcel.chargeFor(newDish), 30, "a dish with its own 12 was packed; this one brings the 30");
 });
 
 test("a parcel wish before the order exists is applied to the new order once", async () => {
@@ -126,7 +147,8 @@ test("a parcel wish before the order exists is applied to the new order once", a
   await parcel.applyTo(7, { fetchFn, csrf });       // already on that order
   assert.deepEqual(fetchFn.calls.map((c) => c.url), ["/toggle-parcel/7/"]);
   assert.equal(fetchFn.calls[0].options.headers["X-CSRFToken"], "tok");
-  assert.equal(parcel.chargeFor([]), 30, "from then on the server's amount, not the cart's guess");
+  assert.equal(parcel.amount, 30, "from then on the server's amount for the order");
+  assert.equal(parcel.chargeFor([]), 0, "an empty cart adds nothing");
   assert.equal(changes, 2);
 });
 
@@ -139,7 +161,8 @@ test("once the order exists the server owns the parcel charge and its amount", a
   });
   await parcel.toggle(3);
   assert.equal(parcel.on, true);
-  assert.equal(parcel.chargeFor(TWO_PANEER_ONE_TEA), 15, "what the server worked out for the order");
+  assert.equal(parcel.amount, 15, "what the server worked out for the order");
+  assert.equal(parcel.chargeFor(TWO_PANEER_ONE_TEA), 15, "the dishes in the cart are packed with it once sent");
   await parcel.toggle(3);
   assert.equal(parcel.chargeFor(TWO_PANEER_ONE_TEA), 0);
   assert.equal(parcel.rate, 5, "the button offers the outlet's rate again, not 0");
@@ -160,7 +183,8 @@ test("a parcel wish does not follow the cashier to a table with no order", () =>
   parcel.syncFrom({ order_id: null });
   assert.equal(parcel.on, false);
   parcel.syncFrom({ order_id: 9, parcel_on: true, parcel_amount: 20 });
-  assert.equal(parcel.chargeFor([]), 20);
+  assert.equal(parcel.amount, 20);
+  assert.equal(parcel.on, true);
 });
 
 /* ---- dispatch (dine-in) -------------------------------------------------- */

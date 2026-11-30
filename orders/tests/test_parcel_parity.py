@@ -8,8 +8,14 @@ static/js/billing/parcel.js; the bill's rule is orders/services/parcel.py,
 which toggle_parcel uses. The tax and offer engines already have tests like
 this one (orders/tests/test_cart_tax_js.py, offers/tests/test_offers_js.py).
 
+Since 30 Nov 2026 a dish ticked "Pack as Takeaway" carries the charge too,
+and every packed dish pays its own packing (its own charge, else the outlet's
+per item, else the outlet's once-per-order charge once): a dish without its
+own charge used to pay nothing when another dish in the order had one.
+
 Three checks:
-  1. random carts: the screen's rule in Node against the server's rule;
+  1. random carts, some dishes ticked and the button on or off: the screen's
+     rule in Node against the server's rule;
   2. a real billing page: what it hands the browser (the outlet's rate, each
      dish's own charge in data-parcel), through the screen's cart and parcel
      modules, against toggle_parcel on an order of the same dishes;
@@ -32,7 +38,7 @@ from pathlib import Path
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from orders.services.parcel import parcel_charge
+from orders.services.parcel import flat_charge, parcel_charge, unit_charge
 from orders.tests.test_cart_tax_js import NODE, _needs_node
 from orders.tests.test_parcel_dispatch import ParcelBase
 
@@ -51,7 +57,7 @@ for (const c of JSON.parse(readFileSync(0, "utf8"))) {
   const cart = createCart();
   for (const dish of c.dishes) for (let n = 0; n < dish.quantity; n++) cart.add(dish.dish, { mergeBy: "dish" });
   const parcel = createParcel({ rate: c.rate, perItem: c.perItem, api: null, toggleUrl: "/toggle-parcel/0/" });
-  await parcel.toggle(null);
+  if (c.wholeOrder !== false) await parcel.toggle(null);
   out.push(parcel.chargeFor(cart.items));
 }
 process.stdout.write(JSON.stringify(out));
@@ -78,16 +84,17 @@ def random_carts(count, seed=20261114):
         for dish_id in range(1, rng.randint(1, 6) + 1):
             own = rng.choice(["0", "0", "0", "0", "5", "7.50", "2.25", "12", "0.10"])
             dishes.append({"dish": {"id": dish_id, "name": f"Dish {dish_id}", "price": 100,
-                                    "parcel_charge": own},
+                                    "parcel_charge": own, "is_takeaway": rng.random() < 0.4},
                            "quantity": rng.randint(1, 7)})
         carts.append({"rate": rng.choice(["0", "5", "10", "2.50", "12.75", "0.10"]),
-                      "perItem": rng.random() < 0.5, "dishes": dishes})
+                      "perItem": rng.random() < 0.5, "wholeOrder": rng.random() < 0.5, "dishes": dishes})
     return carts
 
 
 def server_charge(cart):
-    return parcel_charge(((d["dish"]["parcel_charge"], d["quantity"]) for d in cart["dishes"]),
-                         cart["rate"], cart["perItem"])
+    packed = [d for d in cart["dishes"] if cart.get("wholeOrder", True) or d["dish"].get("is_takeaway")]
+    return parcel_charge(((unit_charge(d["dish"]["parcel_charge"], cart["rate"], cart["perItem"]), d["quantity"])
+                          for d in packed), flat_charge(cart["rate"], cart["perItem"]))
 
 
 class ParcelRuleParityTest(SimpleTestCase):
@@ -98,17 +105,24 @@ class ParcelRuleParityTest(SimpleTestCase):
         shown = screen_charges(carts)
         own_rule = sum(1 for c in carts if any(D(d["dish"]["parcel_charge"]) > 0 for d in c["dishes"]))
         self.assertGreater(own_rule, 50, "the random carts must reach both halves of the rule")
+        ticked = sum(1 for c in carts if c["wholeOrder"] is False and any(d["dish"]["is_takeaway"] for d in c["dishes"]))
+        self.assertGreater(ticked, 50, "and dishes packed alone, without the button")
         for n, (cart, on_screen) in enumerate(zip(carts, shown)):
             with self.subTest(cart=n, rate=cart["rate"], per_item=cart["perItem"]):
                 self.assertEqual(paise(on_screen), paise(server_charge(cart)))
 
     def test_the_rule_itself(self):
-        self.assertEqual(parcel_charge([(None, 2), (D("0"), 3)], D("5"), True), D("25"))
-        self.assertEqual(parcel_charge([(None, 2), (D("0"), 3)], D("5"), False), D("5"))
-        self.assertEqual(parcel_charge([(D("7.50"), 2), (D("0"), 3)], D("5"), True), D("15"),
-                         "a dish with its own charge: only those, the outlet's rate is not added")
-        self.assertEqual(parcel_charge([], D("5"), True), D("0"))
-        self.assertEqual(parcel_charge([(None, 1)], None, False), D("0"))
+        five_each, once = (unit_charge(None, D("5"), True), unit_charge(D("0"), D("5"), False))
+        self.assertEqual((five_each, once), (D("5"), D("0")))
+        self.assertEqual(unit_charge(D("7.50"), D("5"), True), D("7.50"), "a dish's own charge wins")
+        self.assertEqual(parcel_charge([(five_each, 2), (five_each, 3)], None), D("25"))
+        self.assertEqual(parcel_charge([(once, 2), (once, 3)], flat_charge(D("5"), False)), D("5"))
+        self.assertEqual(parcel_charge([(D("7.50"), 2), (five_each, 3)], None), D("30"),
+                         "every packed dish pays: its own, or the outlet's")
+        self.assertEqual(parcel_charge([(D("7.50"), 2)], D("20")), D("15"),
+                         "the once-per-order charge only when a dish it covers is packed")
+        self.assertEqual(parcel_charge([], D("5")), D("0"))
+        self.assertEqual(flat_charge(D("5"), True), D("0"))
 
 
 class BillingPageParcelTest(ParcelBase):
@@ -146,8 +160,8 @@ class BillingPageParcelTest(ParcelBase):
         self.assertEqual(self.check("5", True, ["0", "0", "0"], [2, 1, 3]), D("30"))
         self.assertEqual(self.check("2.50", True, ["0", "0", "0"], [3, 0, 1]), D("10"))
         self.assertEqual(self.check("20", False, ["0", "0", "0"], [4, 2, 0]), D("20"))
-        self.assertEqual(self.check("5", True, ["7.50", "0", "12"], [2, 5, 1]), D("27"))
-        self.assertEqual(self.check("12.75", False, ["0.10", "0", "0"], [3, 1, 1]), D("0.30"))
+        self.assertEqual(self.check("5", True, ["7.50", "0", "12"], [2, 5, 1]), D("52"))
+        self.assertEqual(self.check("12.75", False, ["0.10", "0", "0"], [3, 1, 1]), D("13.05"))
 
     def test_the_parcel_button_says_the_rate_the_one_way(self):
         self.outlet.parcel_charge_amount = D("2.50")

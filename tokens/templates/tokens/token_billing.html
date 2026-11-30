@@ -221,7 +221,7 @@
             <div class="summary-row"><span>GST</span><span class="view-gst">₹0</span></div>
             {% endif %}
             <div class="summary-row vat-row is-hidden"><span>{% if request.user.outlet.vat_inclusive %}VAT on liquor (incl.){% else %}VAT on liquor{% endif %}</span><span class="view-vat">₹0</span></div>
-            {% if request.user.outlet.parcel_charge_amount %}
+            {% if page_data.parcelOffered %}
             <div class="summary-row parcel-row is-hidden">
                 <span>Parcel Charge</span><span></span>
             </div>
@@ -343,7 +343,7 @@
             <div class="summary-row"><span>GST</span><span class="view-gst">₹0</span></div>
             {% endif %}
             <div class="summary-row vat-row is-hidden"><span>{% if request.user.outlet.vat_inclusive %}VAT on liquor (incl.){% else %}VAT on liquor{% endif %}</span><span class="view-vat">₹0</span></div>
-            {% if request.user.outlet.parcel_charge_amount %}
+            {% if page_data.parcelOffered %}
             <div class="summary-row parcel-row is-hidden">
                 <span>Parcel Charge</span><span></span>
             </div>

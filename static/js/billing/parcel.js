@@ -1,64 +1,83 @@
 /*
  * The parcel charge on a billing screen.
  *
- * Before an order exists the toggle is only a wish the screen remembers,
- * and the cart shows what the server will charge for it, by the server's
- * own rule (orders/services/parcel.py, which toggle_parcel uses; held equal
- * to this copy by orders/tests/test_parcel_parity.py):
- *   a dish with its own parcel charge: that, times its quantity; if no
- *   dish in the cart has one, the outlet's rate times every item when the
- *   outlet charges per item, else the outlet's rate once.
- * Once the order exists the server owns the charge, and what it answers
- * is the amount. A wish is applied to a new order right after it is
- * created, once.
+ * The server's rule (orders/services/parcel.py, held equal to this copy by
+ * orders/tests/test_parcel_parity.py): a dish is packed when it is ticked
+ * "Pack as Takeaway" or the whole order is packed (the Parcel button), and
+ * every packed dish pays its packing: its own parcel charge when it has one,
+ * else the outlet's rate per item, or, when the outlet charges once per
+ * order, that charge once for all such dishes together.
+ *
+ * The cart shows what its own dishes add to the bill, the way its subtotal
+ * is its own dishes: on a new order that is the whole charge, on an order
+ * that exists it is what the dishes being added bring. The server owns the
+ * charge on an order that exists and says what it is (parcel_amount, kept as
+ * `amount`), whether the whole order is packed (parcel_on: the button) and
+ * whether the once-per-order charge is already in it (parcel_flat_paid, so a
+ * newly packed dish does not bring it twice). Before the order exists the
+ * button is a wish the screen remembers, applied to the new order right
+ * after it is created, once. (Until 30 Nov 2026 the cart showed the order's
+ * whole charge: after a dispatch an empty cart read "Total ₹12".)
  */
 import { withId } from "./urls.js";
 
 export function createParcel({ rate = 0, perItem = false, api, toggleUrl, onChange = () => {} }) {
-  const flat = Number(rate) || 0;
-  const state = { on: false, appliedTo: null, serverAmount: null };
+  const outletRate = Number(rate) || 0;
+  const state = { on: false, appliedTo: null, serverAmount: 0, flatPaid: false };
 
-  function estimate(items) {
-    const own = items.reduce((sum, i) => sum + (Number(i.parcel_charge) > 0 ? Number(i.parcel_charge) * i.quantity : 0), 0);
+  /* One dish's packing charge: its own, else the outlet's per item, else 0
+     (the outlet's once-per-order charge covers it). */
+  function unit(item) {
+    const own = Number(item.parcel_charge) || 0;
     if (own > 0) return own;
-    if (perItem) return flat * items.reduce((sum, i) => sum + i.quantity, 0);
-    return flat;
+    return perItem ? outletRate : 0;
   }
 
-  function fromServer(on, orderId, amount) {
+  /* What these cart dishes add to the order's charge once sent. */
+  function added(items) {
+    const packed = items.filter((i) => state.on || i.is_takeaway);
+    let total = packed.reduce((sum, i) => sum + unit(i) * i.quantity, 0);
+    const flat = perItem ? 0 : outletRate;
+    if (flat > 0 && !state.flatPaid && packed.some((i) => unit(i) === 0 && i.quantity > 0)) total += flat;
+    return total;
+  }
+
+  function fromServer(on, orderId, amount, flatPaid) {
     state.on = !!on;
     state.appliedTo = state.on ? orderId : null;
-    state.serverAmount = state.on ? Number(amount) || 0 : null;
+    state.serverAmount = Number(amount) || 0;
+    state.flatPaid = !!flatPaid;
   }
 
   return {
+    /* The whole order packed: the button's state. */
     get on() {
       return state.on;
     },
     /* The outlet's rate, as the button offers it. */
     get rate() {
-      return flat;
+      return outletRate;
+    },
+    /* The order's whole charge, as the server last said. */
+    get amount() {
+      return state.serverAmount;
     },
 
-    /* The charge to show with these cart lines: nothing when off, the
-       server's amount once it has spoken, else what it will charge. */
+    /* The charge these cart dishes add, to show with them. */
     chargeFor(items = []) {
-      if (!state.on) return 0;
-      if (state.serverAmount !== null) return state.serverAmount;
-      return estimate(items);
+      return added(items);
     },
 
     async toggle(orderId) {
       if (!orderId) {
         state.on = !state.on;
         state.appliedTo = null;
-        state.serverAmount = null;
         onChange();
         return true;
       }
       try {
         const d = await api.post(withId(toggleUrl, orderId), {});
-        fromServer(d.parcel_on, orderId, d.parcel_amount);
+        fromServer(d.parcel_on, orderId, d.parcel_amount, d.parcel_flat_paid);
         onChange();
         return true;
       } catch (shown) {
@@ -69,10 +88,10 @@ export function createParcel({ rate = 0, perItem = false, api, toggleUrl, onChan
     /* What the server says about an order the screen just loaded. */
     syncFrom(order) {
       if (order && order.order_id) {
-        fromServer(order.parcel_on, order.order_id, order.parcel_amount);
+        fromServer(order.parcel_on, order.order_id, order.parcel_amount, order.parcel_flat_paid);
       } else {
         // No open order here: a wish from another table must not carry over.
-        fromServer(false, null, 0);
+        fromServer(false, null, 0, false);
       }
       onChange();
     },
@@ -85,7 +104,10 @@ export function createParcel({ rate = 0, perItem = false, api, toggleUrl, onChan
         if (!r.ok) return;
         const d = await r.json().catch(() => null);
         state.appliedTo = orderId;
-        if (d && d.parcel_amount != null) state.serverAmount = Number(d.parcel_amount) || 0;
+        if (d && d.parcel_amount != null) {
+          state.serverAmount = Number(d.parcel_amount) || 0;
+          state.flatPaid = !!d.parcel_flat_paid;
+        }
         onChange();
       } catch (orderExistsAnyway) {
         /* the order is created; the charge can be toggled from the bill */

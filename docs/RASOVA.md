@@ -577,9 +577,9 @@ Other docs in `docs/`: `USER_MANUAL.md`, `SUBSCRIPTION_TIERS.md`, `MARKET_COMPAR
   (`ANTHROPIC_API_KEY` is set: seen in the production check of 28 Nov 2026.)
 - The three deal blockers: payment gateway (not started), offline mode (orders and cash
   queue offline; printing does not), setup under 30 minutes (not measured end to end).
-- Owner decisions pending: a served dish could become editable with a manager's PIN; a
-  per-item parcel charge does not rise for dishes added later; Kitchen Bump skips dishes
-  only "sent".
+- Owner decisions pending: a served dish could become editable with a manager's PIN;
+  Kitchen Bump skips dishes only "sent". (The parcel charge now rises for dishes added
+  later: settled 30 Nov 2026, `docs/parcel_charge_explainer.md`.)
 
 ---
 
@@ -595,7 +595,7 @@ Other docs in `docs/`: `USER_MANUAL.md`, `SUBSCRIPTION_TIERS.md`, `MARKET_COMPAR
 | Liquor VAT | State VAT on alcohol, never GST; Karnataka 0% at the bar |
 | Comp | A complimentary (free) dish |
 | Void | A dish taken off an order, with a reason |
-| Parcel charge | A charge for takeaway packing, per bill or per item |
+| Parcel charge | A charge for takeaway packing, on every packed dish (ticked Pack as Takeaway, or the whole order by the Parcel button): per item, or once per order |
 | Covers | A cover charge paid at the door, used against the bill |
 | The ratchet | The frontend hygiene test that only lets inline code shrink (now empty) |
 | The walk | The tenant isolation test over every URL |

@@ -2,33 +2,37 @@
 
 ---
 
-## 1. Where the data lives
+## 1. The rule (since 30 November 2026)
 
-Two places on the server:
+A dish is **packed** when the cashier ticks **Pack as Takeaway** on it (`OrderItem.is_takeaway`), or when the
+whole order is packed with the **Parcel** button (`Order.packed`; dishes added later are packed too). Every
+packed dish pays its packing:
 
-**`Outlet.parcel_charge_amount`**: the *unit price* per item (e.g. ₹5).  
-Set once by the owner in settings. Never changes per order.
+- a dish with its own parcel charge (`MenuItem.parcel_charge`, set on the Menu page): that, for each one;
+- any other dish: the outlet's charge (`Outlet.parcel_charge_amount`) for each one when the outlet charges per
+  item (`parcel_charge_per_item`), or, when it charges once per order, that charge **once** for all of them.
 
-**`Order.parcel_surcharge`**: the *actual charge* on a specific order (e.g. ₹25 if 5 items × ₹5).  
-Stored on the order row itself. Starts at `0`.
+Five dishes eaten in and one packed, at Rs 20 a dish: Rs 20. (Before 30 Nov: Pack as Takeaway charged nothing,
+and the button charged all six, Rs 120.)
 
----
+## 2. Where the data lives
 
-## 2. The server toggle view (`toggle_parcel`)
+- **`OrderItem.parcel_each`**: the packing charge for one of the dish, **locked when it is packed** (0 when the
+  outlet's once-per-order charge covers it; empty when not packed). A later change to the settings never changes it.
+- **`Order.parcel_flat`**: the outlet's once-per-order charge, locked when the first dish it covers is packed.
+- **`Order.parcel_surcharge`**: the order's charge. `Order.recalculate_totals()` works it out from the live
+  packed dishes every time the bill is totalled (`orders/services/parcel.py`, `price_packing`), so it rises when
+  a packed dish is added and falls when one is voided, whichever screen added it.
+- **`Order.parcel_fixed`**: the charge was given as one amount and is kept as it is: bills from before
+  30 Nov 2026 (migration `orders/0075` marks every order that had a charge) and amounts a test or an import sets.
+  Pressing the Parcel button again on such an open order works it out from the dishes from then on.
 
-Simple flip-flop:
+`toggle_parcel` (the button) flips `Order.packed` and re-totals the bill. Taking the whole order's packing off a
+printed bill needs a manager's PIN, as any change that lowers it. The billing screen shows the row and the button
+when the outlet charges one or a dish has its own (`parcel.offered`); its cart shows what its own dishes add, by
+the same rule (`static/js/billing/parcel.js`, held equal by `orders/tests/test_parcel_parity.py`).
 
-```
-if order.parcel_surcharge > 0:
-    set it to 0          ← parcel OFF
-else:
-    calculate and set    ← parcel ON
-```
-
-Calculate means: `item_qty × outlet.parcel_charge_amount` (respects `parcel_charge_per_item` setting).  
-After setting, calls `recalculate_totals()` which rebuilds the grand total including that surcharge and saves everything.
-
-**Critical rule**: call once → ON. Call again → OFF. It is a toggle, not a setter.
+> Sections 3 onwards describe the button-only design before 30 Nov 2026, kept for its history.
 
 ---
 

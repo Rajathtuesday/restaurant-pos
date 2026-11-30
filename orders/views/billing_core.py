@@ -17,7 +17,7 @@ from tablemerge.models import TableMerge
 from orders.services.order_lock_service import lock_order
 from setup.models import PaymentConfig
 from offers.services import page_offers
-from orders.services.parcel import offer_text as parcel_offer_text
+from orders.services.parcel import offer_text as parcel_offer_text, offered as parcel_offered
 
 logger = logging.getLogger("pos.orders")
 
@@ -76,6 +76,9 @@ def billing_page_data(outlet, mode, station_printer_ip="", order_id=None):
         },
         # The parcel button's words, money written the one way ("₹2.50/item")
         "parcelOffer": parcel_offer_text(outlet),
+        # The parcel row and button show when the outlet charges one or a
+        # dish has its own (a packed dish then carries it).
+        "parcelOffered": parcel_offered(outlet),
         # An order through one of these apps carries no GST of its own,
         # because the app pays it (orders/services/tax_engine.py).
         "operator_sources": list(Order.OPERATOR_SOURCES),

@@ -52,7 +52,7 @@ class GstinWorld(TestCase):
         """An open order with `quantity` curries, not totalled yet."""
         order = Order.objects.create(
             tenant=self.tenant, outlet=self.outlet, table=self.table, created_by=self.owner,
-            source="dine_in", status="open", parcel_surcharge=D(parcel),
+            source="dine_in", status="open", parcel_surcharge=D(parcel), parcel_fixed=True,
             parcel_gst_rate=D("5") if parcel != "0" else None,
         )
         OrderItem.objects.create(

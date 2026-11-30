@@ -10,6 +10,7 @@ from django.urls import reverse
 from core.errors import error_response
 from orders.exceptions import OrderError
 from orders.models import Order, OrderItem
+from orders.services.parcel import parcel_state
 from tablemerge.models import TableMerge
 
 logger = logging.getLogger("pos.orders")
@@ -189,8 +190,9 @@ def running_order_items(request):
             "order_status": order.status,
             "order_status_display": order.get_status_display(),
             "grand_total": float(order.grand_total or 0),
-            "parcel_on": float(order.parcel_surcharge or 0) > 0,
-            "parcel_amount": float(order.parcel_surcharge or 0),
+            # Packed by the button, the charge, and whether the outlet's
+            # once-per-order charge is in it (orders/services/parcel.py).
+            **parcel_state(order),
             # Everything the Token Billing "Current Order" header/action area
             # needs to switch to a different order WITHOUT a full page reload
             # (see tokens/templates/tokens/token_billing.html::selectToken) --

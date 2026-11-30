@@ -1,17 +1,34 @@
 """
 The parcel charge: the one rule, used by the bill and copied by the screens.
 
-The bill gets it from toggle_parcel (orders/views/order_actions.py). Before
-an order exists, a billing screen shows what the bill will charge with its
-own copy of this rule (static/js/billing/parcel.js), and
-orders/tests/test_parcel_parity.py holds the two equal on random carts and
-on a real billing page: a screen showing one number and the bill another
-is how the parcel bug of October happened (the cart said 252, the bill 264).
+A dish is packed when it is ticked "Pack as Takeaway" (OrderItem.is_takeaway)
+or when the whole order is packed with the Parcel button (Order.packed). Every
+packed dish pays its packing:
 
-The rule:
-  a dish with its own parcel charge: that, times its quantity, for every
-  such dish; if no dish in the order has one, the outlet's rate times every
-  item when the outlet charges per item, else the outlet's rate once.
+  * a dish with its own parcel charge (MenuItem.parcel_charge): that, for
+    each one;
+  * any other dish: the outlet's charge for each one when the outlet charges
+    per item; when it charges once per order, that one charge, once, for all
+    such dishes together.
+
+The amount is locked when the dish is packed, the way its price is locked when
+it is ordered: the per-unit charge on the line (OrderItem.parcel_each, 0 when
+the outlet's once-per-order charge covers it) and the once-per-order charge on
+the order (Order.parcel_flat). A change to the settings later never changes a
+dish already packed. Order.recalculate_totals() works the charge out from the
+live lines every time the bill is totalled (price_packing below), so it rises
+when a packed dish is added, falls when one is voided, and needs nothing from
+the screen that added the dish.
+
+Before 30 Nov 2026 the Parcel button was the only way to charge: it charged
+every dish in the order once, at the moment it was pressed, and never changed
+after (a dish added later paid nothing), and "Pack as Takeaway" charged
+nothing at all. A bill whose charge was given as one amount (those bills, and
+the golden test bills) has Order.parcel_fixed set and keeps its amount.
+
+A billing screen shows the charge before the order exists with its own copy
+of this rule (static/js/billing/parcel.js); orders/tests/test_parcel_parity.py
+holds the two equal on random carts and on a real billing page.
 """
 from decimal import Decimal
 
@@ -20,24 +37,111 @@ from core.money import rupees
 ZERO = Decimal("0")
 
 
-def parcel_charge(lines, rate, per_item):
-    """The charge for an order's live items.
+def _money(value):
+    return Decimal(str(value or 0))
 
-    ``lines`` is (the dish's own parcel charge or None, quantity) for each
-    item that is not voided; ``rate`` the outlet's charge; ``per_item``
-    whether the outlet charges it on every item or once.
+
+def unit_charge(own, rate, per_item):
+    """The packing charge for one of a dish: its own when it has one, else
+    the outlet's per-item rate, else 0 (the outlet's once-per-order charge
+    covers it)."""
+    own = _money(own)
+    if own > 0:
+        return own
+    return _money(rate) if per_item else ZERO
+
+
+def flat_charge(rate, per_item):
+    """The outlet's once-per-order charge: its rate when it charges once per
+    order, else 0."""
+    return ZERO if per_item else _money(rate)
+
+
+def parcel_charge(lines, flat):
+    """The charge for an order's packed live dishes.
+
+    ``lines`` is (per-unit charge, quantity) for each packed dish that is not
+    voided; ``flat`` the order's once-per-order charge (0 or None for none),
+    paid once when any of those dishes is covered by it (a unit charge of 0).
     """
-    lines = [(Decimal(str(own or 0)), int(quantity)) for own, quantity in lines]
-    own_total = sum((own * quantity for own, quantity in lines if own > 0), ZERO)
-    if own_total > 0:
-        return own_total
-    rate = Decimal(str(rate or 0))
-    if per_item:
-        return rate * sum(quantity for _own, quantity in lines)
-    return rate
+    lines = [(_money(unit), int(quantity)) for unit, quantity in lines]
+    total = sum((unit * quantity for unit, quantity in lines), ZERO)
+    flat = _money(flat)
+    if flat > 0 and any(unit == 0 and quantity > 0 for unit, quantity in lines):
+        total += flat
+    return total
+
+
+def is_packed(order, item):
+    return bool(order.packed or item.is_takeaway)
+
+
+def price_packing(order, live_items):
+    """Lock the packing charge on every packed dish that has none yet, take
+    it off a dish no longer packed, and return the order's parcel charge.
+    Sets order.parcel_flat and order.parcel_gst_rate; saves the lines it
+    changes, never the order (recalculate_totals saves it)."""
+    from orders.models import OrderItem
+
+    outlet = order.outlet
+    rate, per_item = outlet.parcel_charge_amount, outlet.parcel_charge_per_item
+    changed = []
+    packed = []
+    for item in live_items:
+        if is_packed(order, item):
+            if item.parcel_each is None:
+                own = item.menu_item.parcel_charge if item.menu_item_id else None
+                item.parcel_each = unit_charge(own, rate, per_item)
+                changed.append(item)
+            packed.append(item)
+        elif item.parcel_each is not None:
+            item.parcel_each = None
+            changed.append(item)
+    if changed:
+        OrderItem.objects.bulk_update(changed, ["parcel_each"])
+
+    covered = any(item.parcel_each == 0 for item in packed)
+    if not covered:
+        order.parcel_flat = None
+    elif order.parcel_flat is None:
+        order.parcel_flat = flat_charge(rate, per_item)
+
+    amount = parcel_charge(((item.parcel_each, item.quantity) for item in packed), order.parcel_flat)
+    if amount > 0 and order.parcel_gst_rate is None:
+        # Copied once, so a later change to the setting never changes this bill.
+        order.parcel_gst_rate = outlet.parcel_gst_rate
+    elif amount == 0:
+        order.parcel_gst_rate = None
+    return amount
+
+
+def parcel_state(order):
+    """What a billing screen is told about an order's parcel charge: whether
+    the whole order is packed (the button), the charge, and whether the
+    outlet's once-per-order charge is already in it (so the screen adds it
+    for a newly packed dish only when it is not)."""
+    flat = order.parcel_flat or ZERO
+    return {
+        "parcel_on": bool(order.packed),
+        "parcel_amount": float(order.parcel_surcharge or 0),
+        "parcel_flat_paid": flat > 0,
+    }
 
 
 def offer_text(outlet):
-    """The parcel button's words: "Add Parcel ₹2.50/item" or "Add Parcel ₹20 flat"."""
+    """The parcel button's words: "Add Parcel ₹2.50/item", "Add Parcel ₹20 flat",
+    or "Add Parcel" when only some dishes have a charge of their own."""
+    amount = outlet.parcel_charge_amount or 0
+    if not amount:
+        return "Add Parcel"
     each = "/item" if outlet.parcel_charge_per_item else " flat"
-    return f"Add Parcel {rupees(outlet.parcel_charge_amount or 0)}{each}"
+    return f"Add Parcel {rupees(amount)}{each}"
+
+
+def offered(outlet):
+    """Whether a billing screen offers the parcel charge: the outlet charges
+    one, or a dish has its own."""
+    from menu.models import MenuItem
+    if outlet.parcel_charge_amount:
+        return True
+    return MenuItem.objects.filter(outlet=outlet, parcel_charge__gt=0).exists()

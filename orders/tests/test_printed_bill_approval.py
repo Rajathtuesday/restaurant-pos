@@ -72,7 +72,8 @@ class Base(TestCase):
     def order(self, status="billing", quantity=1, item_status="pending", station=None, sent_ago=None,
               source="takeaway", parcel=D("0")):
         order = Order.objects.create(tenant=self.tenant, outlet=self.outlet, created_by=self.users["cashier"],
-                                     status="open", source=source, parcel_surcharge=parcel)
+                                     status="open", source=source, parcel_surcharge=parcel,
+                                     packed=parcel > 0, parcel_fixed=parcel > 0)
         kot = None
         if item_status != "pending":
             kot = KOTBatch.objects.create(tenant=self.tenant, outlet=self.outlet, order=order, kot_number=1,

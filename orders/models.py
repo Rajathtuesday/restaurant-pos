@@ -195,6 +195,18 @@ class Order(TenantScopedModel):
     # changes a bill already made. Empty on bills from before 27 Sep 2026:
     # their parcel charge carried no GST, and re-totalling keeps it that way.
     parcel_gst_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # The Parcel button: every dish on the order is packed, those added later
+    # too. A dish can also be packed alone ("Pack as Takeaway",
+    # OrderItem.is_takeaway). The charge is worked out from the packed dishes
+    # every time the bill is totalled (orders/services/parcel.py).
+    packed = models.BooleanField(default=False, db_default=False)
+    # The outlet's once-per-order parcel charge, locked when the first packed
+    # dish it covers arrives; empty when no packed dish needs it.
+    parcel_flat = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    # The parcel charge was given as one amount and is kept as it is: bills
+    # from before 30 Nov 2026 (the button charged once, when pressed), and
+    # an amount a test or an import sets.
+    parcel_fixed = models.BooleanField(default=False, db_default=False)
 
     grand_total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
     round_off = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
@@ -492,7 +504,11 @@ class Order(TenantScopedModel):
 
         # Offers first: they decide what each line costs (offers/services.py).
         from offers.services import apply_offers
-        live = list(self.items.exclude(status="voided"))
+        live = list(self.items.exclude(status="voided").select_related("menu_item"))
+        if self.pk and not self.parcel_fixed:
+            # The packed dishes decide the parcel charge, every time.
+            from orders.services.parcel import price_packing
+            self.parcel_surcharge = price_packing(self, live)
         self.offer_total = apply_offers(self, live)
         items = [item for item in live if not item.is_complimentary]
         bill = self._run_tax_engine(items)
@@ -516,7 +532,8 @@ class Order(TenantScopedModel):
         # discount.
         self.save(update_fields=["subtotal", "gst_total", "vat_total", "discount_total",
                                  "order_discount_total", "offer_total", "grand_total", "round_off",
-                                 "parcel_surcharge", "tax_summary", "gst_breakdown_cache"])
+                                 "parcel_surcharge", "parcel_flat", "parcel_gst_rate",
+                                 "tax_summary", "gst_breakdown_cache"])
         # Never less to pay than already paid: covers shrink, money is given
         # back or the change refused (orders/services/paid_guard.py). It may
         # raise; the caller's transaction then undoes the change.
@@ -673,6 +690,10 @@ class OrderItem(models.Model):
     )
 
     is_takeaway = models.BooleanField(default=False)
+    # The packing charge for one of this dish, locked when it was packed (its
+    # own parcel charge, or the outlet's per-item one; 0 when the outlet's
+    # once-per-order charge covers it). Empty while it is not packed.
+    parcel_each = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
 
 
     is_complimentary = models.BooleanField(default=False)

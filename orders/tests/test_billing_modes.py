@@ -248,7 +248,8 @@ class ParcelSurchargeTest(CounterBillingBase):
         # stored: the parcel is untaxed, as on bills from before 27 Sep 2026.
         order = self._make_order([(self.idli, 1)])  # 40 + GST
         order.parcel_surcharge = Decimal("5")
-        order.save(update_fields=["parcel_surcharge"])
+        order.parcel_fixed = True
+        order.save(update_fields=["parcel_surcharge", "parcel_fixed"])
         order.recalculate_totals()
         order.refresh_from_db()
         # Grand total must be greater by 5 compared to no parcel

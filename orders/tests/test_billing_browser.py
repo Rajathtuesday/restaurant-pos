@@ -139,6 +139,46 @@ class DineInTest(BillingBrowserBase):
         self.assertEqual(sorted((i.menu_item.name, i.quantity) for i in order.items.all()),
                          [("Curd", 1), ("Paneer Tikka", 2)])
 
+    def test_a_dish_packed_as_takeaway_carries_the_parcel_charge(self):
+        """Seen on tuesdays.rasova.net, 30 Nov 2026: a dish ticked "Pack as
+        Takeaway" showed no parcel charge and the bill had none. Now the
+        packed dish alone pays it, on the cart, the order and the bill."""
+        seen = self.browse([
+            ("cart", ADD_DISH + TOTALS + f"""
+                await addDish({self.paneer.id});
+                t.click('[data-action="menu.pick"][data-id="{self.curd.id}"]');
+                await t.until(() => document.querySelector("#itemModal.show")
+                  && !t.text("#modifierContainer").includes("Checking"));
+                document.getElementById("itemTakeaway").checked = true;
+                t.click('[data-action="menu.add"]');
+                await t.until(() => !document.querySelector("#itemModal.show") && !document.querySelector(".modal-backdrop"));
+                const row = document.querySelector(".context-sidebar .parcel-row");
+                return {{ ...totals(".context-sidebar"), shown: !row.classList.contains("is-hidden"),
+                          row: t.text(".context-sidebar .parcel-row span:last-child"),
+                          button: t.text(".context-sidebar .parcel-btn-text") }};
+            """),
+            ("dispatch", TOTALS + f"""
+                const select = document.getElementById("tableSelectDesktop");
+                select.value = "{self.table.id}";
+                select.dispatchEvent(new Event("change", {{ bubbles: true }}));
+                await t.until(() => t.text("#runningItemsDesktop").includes("No active services"));
+                t.click('.context-sidebar [data-action="order.submit"]');
+                await t.until(() => t.text("#runningItemsDesktop").includes("Curd"));
+                await t.until(() => t.text("#cartItemsContainerDesktop").includes("Empty Order"));
+                return {{ ...totals(".context-sidebar"),
+                          row: document.querySelector(".context-sidebar .parcel-row").classList.contains("is-hidden") }};
+            """),
+        ])
+        # Paneer 200 at 5% eaten in; one curd (30, 0%) packed: one parcel at 10,
+        # with 18% GST on it. 230 + GST 11.80 + 10 = 251.80, billed as 252.
+        self.assertEqual(seen["cart"], {"subtotal": "₹230", "gst": "₹11.80", "total": "₹252",
+                                        "shown": True, "row": "₹10", "button": "Add Parcel ₹10/item"})
+        # the empty cart shows nothing of the order's (it read "Total ₹12" here)
+        self.assertEqual(seen["dispatch"], {"subtotal": "₹0", "gst": "₹0", "total": "₹0", "row": True})
+        order = Order.objects.get(tenant=self.tenant, table=self.table)
+        self.assertEqual((order.packed, order.parcel_surcharge, order.parcel_tax), (False, D("10.00"), D("1.80")))
+        self.assertEqual(order.grand_total, D("252"))
+
     def test_on_a_phone_the_cart_is_its_own_page(self):
         seen = self.browse([
             ("phone", ADD_DISH + f"""

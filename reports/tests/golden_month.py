@@ -114,7 +114,7 @@ def _bill(rng, tenant, outlet, dishes, number, opened_at, edge):
     order = Order.objects.create(
         tenant=tenant, outlet=outlet, status="open" if status in ("paid", "closed") else status,
         order_number=number, source="dine_in",
-        discount_type=dtype, discount_value=dval, parcel_surcharge=parcel,
+        discount_type=dtype, discount_value=dval, parcel_surcharge=parcel, parcel_fixed=True,
         # as toggle_parcel does: the outlet's parcel GST rate, copied onto the bill
         parcel_gst_rate=outlet.parcel_gst_rate if parcel else None,
     )

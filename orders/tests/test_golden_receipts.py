@@ -193,7 +193,7 @@ def make_order(tenant, outlet, dishes, mode_index, bill_index, bill):
         status="open",
         order_number=f"GOLD-{mode_index}{bill_index}",
         discount_type=dtype, discount_value=Decimal(dval),
-        parcel_surcharge=Decimal(bill.get("parcel", "0")),
+        parcel_surcharge=Decimal(bill.get("parcel", "0")), parcel_fixed=True,   # a given amount, kept
         # as toggle_parcel does: the outlet's parcel GST rate, copied onto the bill
         parcel_gst_rate=outlet.parcel_gst_rate if bill.get("parcel") else None,
     )

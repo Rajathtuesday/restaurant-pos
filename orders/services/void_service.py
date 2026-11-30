@@ -312,6 +312,7 @@ def reduce_item_quantity(user, item_id, reduce_by, reason, made=None, approver=N
         total_price=removed_total,
         status="voided",
         is_takeaway=item.is_takeaway,
+        parcel_each=item.parcel_each,
         is_complimentary=item.is_complimentary,
         notes=item.notes,
         void_reason=reason,

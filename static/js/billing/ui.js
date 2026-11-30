@@ -75,10 +75,12 @@ export function createScreen({ doc = document, win = globalThis, mode }) {
       all(".view-total").forEach((e) => { e.textContent = money(t.roundedTotal); });
     },
 
-    /* `charge` is what the cart is being charged for it right now. */
+    /* `charge` is what the cart's dishes add for it: the row shows when
+       they add something (a dish packed alone carries it too); the button
+       says whether the whole order is packed. */
     renderParcel(parcel, charge) {
       all(".parcel-row").forEach((row) => {
-        row.classList.toggle("is-hidden", !parcel.on);
+        row.classList.toggle("is-hidden", !(charge > 0));
         const amount = row.querySelector("span:last-child");
         if (amount) amount.textContent = money(Math.round(charge * 100) / 100);
       });

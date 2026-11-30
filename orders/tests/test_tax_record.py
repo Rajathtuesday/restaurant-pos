@@ -200,7 +200,7 @@ class ParcelGstTest(Base):
     def test_a_parcel_set_without_a_rate_stays_untaxed(self):
         # a bill from before parcel GST: re-totalling keeps its charge untaxed
         order = self.order((self.dosa, 2))
-        Order.objects.filter(pk=order.pk).update(parcel_surcharge=D("10"))
+        Order.objects.filter(pk=order.pk).update(parcel_surcharge=D("10"), parcel_fixed=True)
         order.refresh_from_db()
         order.recalculate_totals()
         self.assertEqual((order.parcel_tax, order.gst_total, order.grand_total), (D("0.00"), D("9.00"), D("199")))

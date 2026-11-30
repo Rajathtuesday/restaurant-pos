@@ -7,6 +7,26 @@ the source of truth.
 
 ---
 
+## 2026-11-30: A dish ticked "Pack as Takeaway" carries the parcel charge
+
+Seen on tuesdays.rasova.net in a real browser: a Lager Pint ticked "Pack as Takeaway" showed no parcel charge, and the bill had none. On his "no give the best option future proof".
+
+### Fixed
+- **Every packed dish pays its packing, and only packed dishes.** A dish is packed when it is ticked "Pack as Takeaway" or when the whole order is packed with the Parcel button. It pays its own parcel charge, else the outlet's per item, else (an outlet that charges once per order) that charge once for all such dishes. "Pack as Takeaway" used to charge nothing, and the button charged every dish on the order: five dishes eaten in and one packed, at Rs 20 a dish, was Rs 120; now Rs 20.
+- **The charge follows the dishes.** It is worked out from the live packed dishes every time the bill is totalled (`orders/services/parcel.py`, `price_packing`, called by `Order.recalculate_totals`), so it rises for a packed dish added later (it used to stay what it was when the button was pressed: the open owner decision "a per-item parcel charge does not rise for dishes added later" is settled) and falls when one is voided, whichever screen did it.
+- **Locked when packed**, like a dish's price: the per-dish charge on the line (`OrderItem.parcel_each`) and the once-per-order charge on the order (`Order.parcel_flat`), so a change to the settings never changes a dish already packed. The parcel GST rate is still copied once.
+- **A dish without its own parcel charge pays the outlet's** even when another dish in the order has its own (it used to pay nothing then).
+- **The Parcel button packs or unpacks the whole order** (`Order.packed`); it used to decide by the amount, so on an order that already had a charge it turned the charge off. A dish ticked alone stays packed when the order is unpacked.
+- **The billing screen offers the charge when a dish has its own** even if the outlet's is 0 (the button and row were hidden), and the button then reads "Add Parcel".
+- **The cart shows what its own dishes add**, as its subtotal does: after a dispatch an empty cart read "Subtotal ₹0, GST ₹1.80, Total ₹12" from the order's charge.
+
+### Migration
+- `orders/0075`: `Order.packed`, `Order.parcel_flat`, `Order.parcel_fixed`, `OrderItem.parcel_each`. Every order that already had a parcel charge is marked `parcel_fixed` and `packed`, and keeps its exact amount; pressing the button again on an open one works it out from its dishes from then on.
+
+### Tests
+- New `orders/tests/test_packed_dishes.py` (14; 12 fail on the old code, the other 2 guard what was right), a real-browser test in `orders/tests/test_billing_browser.py` (tick, cart, dispatch, bill), and JS tests in `static/js/tests/billing.test.mjs`.
+- `orders/tests/test_parcel_parity.py` now draws random carts with dishes ticked alone and the button on or off. Six tests in `test_parcel_dispatch.py` that described the old behaviour now describe the new, each saying what changed. Tests that set a parcel amount directly (the golden bills among them) mark it `parcel_fixed`, and every golden total is unchanged.
+
 ## 2026-11-30: Only an owner or manager is handed the print key, and the home page says only what is true
 
 From the pub trial plan (`md_files/rasova_pub_trial_plan_2026-11-30.html`, decisions D5 and D6), on his "1 and replace most popular, do other things which are important".

@@ -61,7 +61,8 @@ class Base(TestCase):
         if parcel:
             order.parcel_surcharge = D(parcel)
             order.parcel_gst_rate = self.outlet.parcel_gst_rate       # as toggle_parcel copies it
-            order.save(update_fields=["parcel_surcharge", "parcel_gst_rate"])
+            order.parcel_fixed = True                                 # a given amount, kept
+            order.save(update_fields=["parcel_surcharge", "parcel_gst_rate", "parcel_fixed"])
         order.recalculate_totals()
         Payment.objects.create(order=order, method="cash", amount=order.grand_total)
         order.status = "paid"

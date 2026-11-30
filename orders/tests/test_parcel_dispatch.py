@@ -251,19 +251,18 @@ class ToggleCalculationTests(ParcelBase):
         d = self._toggle(order.id).json()
         self.assertEqual(Decimal(str(d["parcel_amount"])), Decimal("24"))
 
-    def test_mixed_items_only_override_items_contribute(self):
+    def test_mixed_items_each_pay_their_own_or_the_outlets(self):
         """
-        Some items have parcel_charge override, some don't.
-        Only items WITH override contribute; items without use nothing
-        (the outlet default is not mixed in).
+        Some items have their own parcel charge, some don't. Every packed dish
+        pays its packing: its own, else the outlet's per item. (Until 30 Nov
+        2026 the dosa paid nothing here, because another dish had its own.)
         """
         self.idli.parcel_charge = Decimal("8")
         self.idli.save(update_fields=["parcel_charge"])
-        # dosa has parcel_charge=0: should not contribute
         order = self._make_order([(self.idli, 2), (self.dosa, 3)])
         d = self._toggle(order.id).json()
-        # Expected: 2 × ₹8 = ₹16 (dosa contributes ₹0)
-        self.assertEqual(Decimal(str(d["parcel_amount"])), Decimal("16"))
+        # 2 × ₹8 for the idli, 3 × ₹5 for the dosa
+        self.assertEqual(Decimal(str(d["parcel_amount"])), Decimal("31"))
 
     def test_no_override_and_per_item_mode_uses_all_items(self):
         """
@@ -274,13 +273,16 @@ class ToggleCalculationTests(ParcelBase):
         d = self._toggle(order.id).json()
         self.assertEqual(Decimal(str(d["parcel_amount"])), Decimal("25"))  # 5 × ₹5
 
-    def test_zero_outlet_charge_leaves_parcel_off(self):
-        """Outlet with parcel_charge_amount=0 → nothing to charge → parcel_on=False."""
+    def test_zero_outlet_charge_packs_the_order_for_nothing(self):
+        """Outlet with parcel_charge_amount=0 and no dish with its own: the
+        order is packed (the button's state) but nothing is charged. The
+        billing screen does not even offer the button then
+        (orders.services.parcel.offered)."""
         self.outlet.parcel_charge_amount = Decimal("0")
         self.outlet.save(update_fields=["parcel_charge_amount"])
         order = self._make_order([(self.idli, 3)])
         d = self._toggle(order.id).json()
-        self.assertFalse(d["parcel_on"])
+        self.assertTrue(d["parcel_on"])
         self.assertEqual(d["parcel_amount"], 0.0)
 
     def test_voided_items_excluded_from_per_item_calculation(self):
@@ -296,11 +298,10 @@ class ToggleCalculationTests(ParcelBase):
         self.assertEqual(Decimal(str(d["parcel_amount"])), Decimal("10"))
 
     def test_all_items_voided_results_in_zero_parcel(self):
-        """All items voided → no active qty → parcel_surcharge=0."""
+        """All items voided → no live dish to pack → parcel_surcharge=0."""
         order = self._make_order([(self.idli, 2)])
         order.items.update(status="voided")
         d = self._toggle(order.id).json()
-        self.assertFalse(d["parcel_on"])
         self.assertEqual(d["parcel_amount"], 0.0)
 
 
@@ -327,11 +328,12 @@ class ToggleTotalIntegrationTests(ParcelBase):
         order.refresh_from_db()
         self.assertEqual(order.grand_total, original)
 
-    def test_parcel_preserved_after_recalculate_without_retoggle(self):
+    def test_parcel_rises_for_a_dish_added_after_the_toggle(self):
         """
-        recalculate_totals preserves parcel_surcharge.
-        This mirrors what happens when the kitchen sends more items:
-        the JS fix skips toggle, totals are recalculated, parcel stays.
+        The whole order is packed, so a dish sent later is packed too and the
+        charge rises when the totals are worked out, with no second toggle.
+        (Until 30 Nov 2026 the charge stayed what it was when the button was
+        pressed, and the later dish paid nothing.)
         """
         order = self._make_order([(self.idli, 2)])
         self._toggle(order.id)  # apply ₹10 parcel
@@ -348,12 +350,13 @@ class ToggleTotalIntegrationTests(ParcelBase):
         order.recalculate_totals()
         order.refresh_from_db()
 
-        self.assertEqual(order.parcel_surcharge, surcharge_before)
-        # food 140 + GST 7.00, parcel 10 + GST 0.50 = 157.50, billed as 158
-        self.assertEqual(order.parcel_tax, Decimal("0.50"))
-        self.assertEqual(order.grand_total, Decimal("158"))
+        self.assertEqual(surcharge_before, Decimal("10.00"))
+        self.assertEqual(order.parcel_surcharge, Decimal("15.00"))
+        # food 140 + GST 7.00, parcel 15 + GST 0.75 = 162.75, billed as 163
+        self.assertEqual(order.parcel_tax, Decimal("0.75"))
+        self.assertEqual(order.grand_total, Decimal("163"))
         self.assertEqual(order.grand_total,
-                         order.subtotal + order.gst_total + surcharge_before + order.round_off)
+                         order.subtotal + order.gst_total + order.parcel_surcharge + order.round_off)
 
 
 # ── 4. Gap 2: running_order_items returns parcel state ────────────────────────
@@ -430,14 +433,14 @@ class RunningOrderParcelStateTests(ParcelBase):
     def test_session_resume_restores_parcel_state(self):
         """
         Simulates a page refresh scenario:
-        - Parcel was applied in a previous browser session (set directly on DB).
+        - Parcel was applied in a previous browser session (the order packed).
         - Client calls running_order_items to re-sync.
         - Response must carry parcel_on=True so client sets _parcelAppliedToOrder
           correctly and does NOT fire toggle again.
         """
         order = self._make_order([(self.idli, 3)], table=self.table)
-        order.parcel_surcharge = Decimal("15")
-        order.save(update_fields=["parcel_surcharge"])
+        order.packed = True
+        order.save(update_fields=["packed"])
         order.recalculate_totals()
 
         d = self._running(order_id=order.id).json()
@@ -601,7 +604,6 @@ class QSRParcelDispatchTests(ParcelBase):
         self.outlet.save(update_fields=["parcel_charge_amount"])
         order = self._make_order([(self.idli, 3)])
         d = self._toggle(order.id).json()
-        self.assertFalse(d["parcel_on"])
         self.assertEqual(d["parcel_amount"], 0.0)
 
     def test_qsr_item_override_used_instead_of_outlet_charge(self):

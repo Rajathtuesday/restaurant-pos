@@ -9,7 +9,7 @@ from core.decorators import tenant_required, role_required
 from orders.models import Order, OrderItem
 from orders.exceptions import OrderError
 from orders.services import approvals
-from orders.services.parcel import parcel_charge
+from orders.services.parcel import parcel_state
 
 logger = logging.getLogger("pos.orders")
 
@@ -174,9 +174,9 @@ def reduce_item(request, item_id):
 @require_POST
 def toggle_parcel(request, order_id):
     """
-    Toggle parcel surcharge on/off for an order.
-    Uses the outlet's configured parcel_charge_amount.
-    Returns updated grand_total and parcel_surcharge so the UI can update instantly.
+    The Parcel button: pack the whole order, or unpack it (a dish ticked
+    "Pack as Takeaway" stays packed). Answers the order's parcel state and
+    grand total so the screen can update at once.
 
     Taking the charge off a printed bill lowers it, so that needs a
     manager's approval (orders/services/approvals.py).
@@ -185,7 +185,6 @@ def toggle_parcel(request, order_id):
     the lock, so a payment on another screen can't land between reading the
     bill and re-totalling it.
     """
-    from decimal import Decimal
     from django.db import transaction
     try:
         approver = approvals.read_approval(request, request.user.outlet)
@@ -198,25 +197,20 @@ def toggle_parcel(request, order_id):
             )
             bill_before = order.grand_total
             printed_by = None
-            # Toggle: if already set → remove; if zero → add
-            if order.parcel_surcharge > 0:
+            # The button packs the whole order, or unpacks it. A dish ticked
+            # "Pack as Takeaway" stays packed either way. The charge itself is
+            # worked out by recalculate_totals (orders/services/parcel.py).
+            if order.packed:
                 if approvals.printed_bill(order):
                     printed_by = approvals.require(
                         request.user, approver, approvals.PRINTED.format(what="take the parcel charge off"))
-                order.parcel_surcharge = Decimal("0")
-                order.parcel_gst_rate = None
+                order.packed = False
             else:
-                # The rate is copied now, so a later change to the outlet setting
-                # never changes this bill (see Order.parcel_gst_rate).
-                order.parcel_gst_rate = order.outlet.parcel_gst_rate
-                # One rule, which the billing screens copy (orders/services/parcel.py)
-                active_items = order.items.exclude(status="voided").select_related("menu_item")
-                order.parcel_surcharge = parcel_charge(
-                    ((item.menu_item.parcel_charge if item.menu_item else None, item.quantity)
-                     for item in active_items),
-                    order.outlet.parcel_charge_amount, order.outlet.parcel_charge_per_item)
-
-            order.save(update_fields=["parcel_surcharge", "parcel_gst_rate"])
+                order.packed = True
+            # A charge given as one amount (a bill from before 30 Nov 2026)
+            # is worked out from the dishes from now on.
+            order.parcel_fixed = False
+            order.save(update_fields=["packed", "parcel_fixed"])
             order.recalculate_totals()
             if printed_by:
                 approvals.record_after_bill(order, request.user, printed_by, "Took the parcel charge off",
@@ -224,8 +218,7 @@ def toggle_parcel(request, order_id):
 
         return JsonResponse({
             "success": True,
-            "parcel_on": order.parcel_surcharge > 0,
-            "parcel_amount": float(order.parcel_surcharge),
+            **parcel_state(order),
             "parcel_gst": float(order.parcel_tax),
             "grand_total": float(order.grand_total),
         })
