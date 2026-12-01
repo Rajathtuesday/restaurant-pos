@@ -270,17 +270,26 @@ SIGNED_OUT = "You're signed out. Sign in again to carry on."
 
 def from_a_script(request):
     """True when a page's script sent the request, not the browser opening
-    a page. Browsers say so themselves in Sec-Fetch-Dest: "empty" for
-    fetch() and XMLHttpRequest, "document" or "iframe" for a page.
-    X-Requested-With, or an Accept of JSON without HTML, covers a client
-    that sends no Sec-Fetch headers."""
+    a page.
+
+    A script that says so (X-Requested-With, as static/js/waiter/live.js
+    does when it asks for HTML) is one. Otherwise a request that asks for
+    HTML is a page: the browser asks for HTML whenever it opens one, and
+    Rasova's scripts that do not say so ask for JSON or anything ("*/*").
+    Sec-Fetch-Dest alone cannot tell: while the service worker is in charge
+    a page reaches the server as the worker's own fetch(), "empty" like a
+    script's (measured in Chromium, 1 Dec 2026), and Logout showed the
+    scripts' JSON answer instead of the sign-in page. Then Sec-Fetch-Dest
+    "empty", or an Accept of JSON, for a client that sends no Sec-Fetch
+    headers."""
     headers = request.headers
-    if headers.get("Sec-Fetch-Dest") == "empty":
-        return True
     if headers.get("X-Requested-With") == "XMLHttpRequest":
         return True
     accept = headers.get("Accept", "")
-    return "application/json" in accept and "text/html" not in accept
+    if ("text/html" in accept or headers.get("Sec-Fetch-Mode") == "navigate"
+            or headers.get("Sec-Fetch-Dest") in ("document", "iframe")):
+        return False
+    return headers.get("Sec-Fetch-Dest") == "empty" or "application/json" in accept
 
 
 class SignedOutScriptMiddleware:

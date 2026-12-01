@@ -28,6 +28,16 @@ from tenants.models import Outlet, Tenant, TenantFeatureOverride
 SCRIPT = {"HTTP_SEC_FETCH_DEST": "empty", "HTTP_SEC_FETCH_MODE": "cors"}
 PAGE = {"HTTP_SEC_FETCH_DEST": "document", "HTTP_SEC_FETCH_MODE": "navigate",
         "HTTP_ACCEPT": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
+# A page the browser opens while a service worker is in charge reaches the
+# server as the worker's own fetch(): Sec-Fetch-Dest "empty", like a script.
+# Measured in Chromium on 1 Dec 2026: static/sw.js passes pages on with
+# fetch(request, {credentials: 'include'}), which also turns the mode into
+# "same-origin"; a worker that passes the request on as it is keeps
+# "navigate". Both keep the browser's Accept, which asks for HTML.
+NAVIGATION_ACCEPT = ("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,"
+                     "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
+THROUGH_OUR_SW = {"HTTP_SEC_FETCH_DEST": "empty", "HTTP_SEC_FETCH_MODE": "same-origin", "HTTP_ACCEPT": NAVIGATION_ACCEPT}
+THROUGH_A_PLAIN_SW = {"HTTP_SEC_FETCH_DEST": "empty", "HTTP_SEC_FETCH_MODE": "navigate", "HTTP_ACCEPT": NAVIGATION_ACCEPT}
 
 
 class _Kitchen(TestCase):
@@ -77,6 +87,40 @@ class AScriptIsToldItIsSignedOutTest(_Kitchen):
         self.assertEqual(line.levelname, "INFO")
         self.assertIn(" 401 ", line.getMessage())
         self.assertIn(f'reason="{SIGNED_OUT}"', line.getMessage())
+
+
+class APageOpenedThroughTheServiceWorkerTest(_Kitchen):
+    """1 Dec 2026, spice.rasova.net: pressing Logout showed the scripts'
+    answer as the page, {"error": "You're signed out. ...", "signed_out":
+    true}, instead of the sign-in page. Every page opened in a browser
+    where the service worker runs looked like a script's request."""
+
+    def assertSignInPage(self, response):
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith(settings.LOGIN_URL), response["Location"])
+
+    def test_logout_lands_on_the_sign_in_page(self):
+        for headers in (THROUGH_OUR_SW, THROUGH_A_PLAIN_SW):
+            with self.subTest(mode=headers["HTTP_SEC_FETCH_MODE"]):
+                browser = Client()
+                browser.force_login(self.chef)
+                self.assertSignInPage(browser.get("/logout/", **headers))
+
+    def test_opening_a_page_after_the_session_ended_gets_the_sign_in_page(self):
+        for headers in (THROUGH_OUR_SW, THROUGH_A_PLAIN_SW):
+            with self.subTest(mode=headers["HTTP_SEC_FETCH_MODE"]):
+                self.assertSignInPage(Client().get("/kitchen/", **headers))
+
+    def test_a_script_that_asks_for_html_and_says_it_is_a_script_is_still_told(self):
+        # static/js/waiter/live.js reloads its part of the page as HTML.
+        response = Client().get("/kitchen-data/", HTTP_ACCEPT="text/html", HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                                HTTP_SEC_FETCH_DEST="empty", HTTP_SEC_FETCH_MODE="cors")
+        self.assertEqual(response.status_code, 401)
+
+    def test_a_script_through_the_service_worker_is_still_told(self):
+        # A fetch() keeps its own Accept ("*/*") on the way through the worker.
+        response = Client().get("/kitchen-data/", HTTP_ACCEPT="*/*", **SCRIPT)
+        self.assertEqual(response.status_code, 401)
 
 
 class OnlyASignedOutScriptSentToSignInTest(SimpleTestCase):

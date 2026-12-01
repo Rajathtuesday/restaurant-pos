@@ -7,6 +7,16 @@ the source of truth.
 
 ---
 
+## 2026-12-01: Logout lands on the sign-in page again
+
+He pressed Logout on spice.rasova.net and the page showed `{"error": "You're signed out. Sign in again to carry on.", "signed_out": true}`, the answer meant for a page's scripts (28 Nov), instead of the sign-in page.
+
+### Fixed
+- **A page is told apart from a script by what it asks for** (`core/middleware.py`: `from_a_script`). While the service worker is in charge, every page the browser opens reaches the server as the worker's own fetch(), marked `Sec-Fetch-Dest: empty` like a script's (measured in Chromium). The middleware trusted that mark, so Logout, and any page opened after the session ended, got the scripts' JSON. Now a request that asks for HTML is a page; a script that asks for HTML says so with `X-Requested-With` (the waiter's live view does), and a script that asks for anything else still gets the 401 and the notice.
+
+### Tests
+- `core/tests/test_signed_out.py`: four new tests with the headers Chromium sends through a service worker (two fail on the old code, two guard the scripts' 401); `core/tests/test_signed_out_browser.py`: Logout in a real browser with `static/sw.js` running lands on /login/ (fails on the old code).
+
 ## 2026-12-01: The kitchen knows what leaves packed
 
 He asked how the kitchen would know a dish is a parcel: it didn't. A dish ticked "Pack as Takeaway" reached the bill and stopped there. The printed KOT read "1x [V] French Fries", the kitchen screen showed nothing, and every order without a table was headed "Takeaway" on the kitchen screen, a walk-in eating in too. On his "yes and i need it to be future proof".
