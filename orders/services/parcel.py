@@ -72,7 +72,10 @@ def parcel_charge(lines, flat):
     return total
 
 
-def is_packed(order, item):
+def pays_packing(order, item):
+    """This dish pays the parcel charge: its own tick, or the Parcel button.
+    (An app or takeaway order goes out packed without paying it:
+    order_goes_packed below is the kitchen's question.)"""
     return bool(order.packed or item.is_takeaway)
 
 
@@ -88,7 +91,7 @@ def price_packing(order, live_items):
     changed = []
     packed = []
     for item in live_items:
-        if is_packed(order, item):
+        if pays_packing(order, item):
             if item.parcel_each is None:
                 own = item.menu_item.parcel_charge if item.menu_item_id else None
                 item.parcel_each = unit_charge(own, rate, per_item)
@@ -113,6 +116,50 @@ def price_packing(order, live_items):
     elif amount == 0:
         order.parcel_gst_rate = None
     return amount
+
+
+# ── What the kitchen packs ────────────────────────────────────────────────
+#
+# The charge above is money: what the guest pays for packing, by the ticks and
+# the button. What goes out packed is the kitchen's question, and has one more
+# case: an order that leaves the restaurant by its nature (a takeaway, a
+# delivery app, the website) is packed whatever the bill charges for it (an
+# app charges its own packing). Every KOT, the kitchen screen and every list
+# of an order's dishes read these, so the kitchen and the floor can never see
+# different answers. Until 1 Dec 2026 none of them showed it: a dish ticked
+# "Pack as Takeaway" reached the bill and stopped there.
+
+PARCEL = "PARCEL"
+
+
+def packed_sources():
+    """The order sources whose every dish leaves packed: a takeaway, the
+    website, and every delivery app (Order.OPERATOR_SOURCES, so an app added
+    there is packed without a second list to keep)."""
+    from orders.models import Order
+    return ("takeaway", "web") + tuple(Order.OPERATOR_SOURCES)
+
+
+def order_goes_packed(order):
+    """Every dish on this order leaves packed: the Parcel button, or its source."""
+    return bool(order.packed) or order.source in packed_sources()
+
+
+def dish_goes_packed(order, item):
+    """This dish leaves packed: its own tick, or the whole order."""
+    return bool(item.is_takeaway) or order_goes_packed(order)
+
+
+def parcel_banner(order):
+    """The kitchen's banner for an order whose every dish leaves packed:
+    "PARCEL", with the app's name for an app or website order ("PARCEL -
+    ZOMATO"), so the cook knows whose bag it goes in; None for any other
+    order (its packed dishes are marked one by one)."""
+    if not order_goes_packed(order):
+        return None
+    if order.source in packed_sources() and order.source != "takeaway":
+        return f"{PARCEL} - {order.get_source_display().upper()}"
+    return PARCEL
 
 
 def parcel_state(order):

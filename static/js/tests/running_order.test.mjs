@@ -337,3 +337,8 @@ test("the money rows are the bill's own, signed, so they add up to the total", (
   assert.match(html, /Subtotal<\/span><span>₹3,750<\/span>/);
   assert.doesNotMatch(html, /<b>x<\/b>/, "a label is text, never markup");
 });
+
+test("a dish that leaves packed is marked on the running order page", () => {
+  assert.match(itemHtml(dish(1, "sent", { name: "Fries", parcel: true }), ALL), /Fries<span class="parcel-tag">Parcel<\/span>/);
+  assert.doesNotMatch(itemHtml(dish(2, "sent", { name: "Lassi" }), ALL), /parcel-tag/);
+});

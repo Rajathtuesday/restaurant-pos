@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from core.decorators import tenant_required, role_required
 from orders.models import Order
+from orders.services.parcel import parcel_banner
 
 logger = logging.getLogger("pos.orders")
 
@@ -429,6 +430,9 @@ def thermal_receipt_view(request, order_id):
         "items":           items,
         "kots":            kots,
         "token":           token,
+        # The whole order packed: one banner on every KOT (else each packed
+        # dish is marked under its line). orders/services/parcel.py
+        "parcel_banner":   parcel_banner(order),
         "change_due":      change_due,
         "paper_width":     paper_width,
         "split_mode":      split_mode,

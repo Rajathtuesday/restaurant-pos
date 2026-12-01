@@ -16,6 +16,7 @@ from django.utils import timezone
 from core.decorators import tenant_required, role_required
 from core.features import has_feature
 from orders.models import Order, OrderItem
+from orders.services.parcel import dish_goes_packed
 from orders.services.void_service import kitchen_stock_hint
 
 logger = logging.getLogger("pos.orders")
@@ -134,6 +135,7 @@ def live_orders_data(request):
                 "modifiers": [m.name for m in i.modifiers.all()],
                 "notes": i.typed_note,
                 "is_complimentary": i.is_complimentary,
+                "parcel": dish_goes_packed(order, i),
                 "can_reduce": can_edit and not served_lock,
                 "needs_manager": can_edit and served_lock,
                 **kitchen_stock_hint(i, is_manager, now),

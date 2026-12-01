@@ -112,3 +112,9 @@ test("loader: a late answer to an older question is dropped", async () => {
   assert.equal(await a, false);
   assert.deepEqual(seen, [2]);
 });
+
+test("a dish that leaves packed is marked on the live orders board", () => {
+  const html = ticketHtml(order(1, { items: [item(1, { name: "Fries", parcel: true }), item(2, { name: "Lassi" })] }));
+  assert.equal((html.match(/class="parcel-tag"/g) || []).length, 1);
+  assert.match(html, /Fries<span class="parcel-tag">Parcel<\/span>/);
+});

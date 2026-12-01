@@ -336,6 +336,14 @@ class PrintingService:
         p.set(align="center", bold=True, double_width=True, double_height=True)
         p.text(f"KOT #{kot_batch.kot_number}\n")
 
+        # What goes out packed (orders/services/parcel.py): the whole order
+        # under one banner, else each packed dish under its own line.
+        from orders.services.parcel import PARCEL, dish_goes_packed, parcel_banner
+        banner = parcel_banner(order)
+        if banner:
+            p.set(align="center", bold=True, double_width=False, double_height=True)
+            p.text(f"*** {banner} ***"[:W] + "\n")
+
         p.set(align="left", bold=False, double_width=False, double_height=False)
         if hasattr(order, "token") and order.token:
             ref = f"TKN:{order.token.token_number}"
@@ -359,6 +367,9 @@ class PrintingService:
             name = str(item.menu_item.name)[:max_name]
             p.set(align="left", bold=True, double_height=large_font)
             p.text(f"{qty_label}{name}\n")
+            if not banner and dish_goes_packed(order, item):
+                p.set(align="left", bold=True, double_height=False)
+                p.text(f"   >> {PARCEL} <<\n")
             p.set(align="left", bold=False, double_height=False)
             note = item.typed_note
             if note:

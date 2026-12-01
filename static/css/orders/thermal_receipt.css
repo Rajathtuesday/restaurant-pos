@@ -50,6 +50,9 @@ body {
   font-weight: bold;
   text-align: center;
 }
+/* What goes out packed: the whole order, or one dish (orders/services/parcel.py) */
+.kot-parcel { font-size: var(--big); font-weight: bold; text-align: center; margin-top: 1mm; }
+.item-parcel { padding-left: 3mm; font-weight: bold; }
 .station-label {
   text-align: center;
   font-size: var(--small);

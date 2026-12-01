@@ -9,6 +9,7 @@
 import { emptyStateHtml } from "../core/empty_state.js";
 import { rupees } from "../core/money.js";
 import { esc } from "../order_edit.js";
+import { parcelTag } from "../core/parcel_tag.js";
 
 const BADGE = {
   sent: "badge-ordering",
@@ -78,7 +79,7 @@ export function itemHtml(item, can) {
     : item.status === "review" ? "needs approval" : item.status;
   return `<div class="item-card${voided ? " is-voided" : ""}" data-item="${esc(item.id)}">
     <div>
-      <div class="item-name">${esc(item.name)}</div>
+      <div class="item-name">${esc(item.name)}${parcelTag(item)}</div>
       ${modifiers}
       <div class="item-meta">
         <span>Qty: ${esc(item.quantity)}</span>

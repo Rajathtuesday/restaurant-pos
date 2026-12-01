@@ -8,6 +8,7 @@
  * the markup in.
  */
 import { esc } from "../order_edit.js";
+import { parcelBanner, parcelTag } from "../core/parcel_tag.js";
 
 /* Whole minutes since a ticket was sent; 0 for a time that cannot be read. */
 export function minutesSince(createdAt, now = Date.now()) {
@@ -36,13 +37,15 @@ function nextStep(item) {
   return '<span class="badge-done">Done</span>';
 }
 
-function itemRow(item) {
+/* A dish's row; a dish that leaves packed is marked, unless the whole
+   ticket carries the banner. */
+function itemRow(item, kot = {}) {
   const mods = (item.modifiers || []).map((m) => `<span class="item-note item-mod">+ ${esc(m)}</span>`).join("");
   const note = mods + (item.notes ? `<span class="item-note">${esc(item.notes)}</span>` : "");
   return `<div class="item-row" data-item="${Number(item.id)}">
     <div class="item-main">
       <span class="item-qty">${esc(item.quantity)}</span>
-      <div class="item-text"><span class="item-name">${esc(item.name)}</span>${note}</div>
+      <div class="item-text"><span class="item-name">${esc(item.name)}</span>${kot.parcel ? "" : parcelTag(item)}${note}</div>
     </div>
     <div class="action-cell">${nextStep(item)}</div>
   </div>`;
@@ -61,7 +64,8 @@ function card(kot, now) {
         </div>
         <div class="timer">${minutes}m</div>
       </div>
-      <div class="items-container">${kot.items.map(itemRow).join("")}</div>
+      ${parcelBanner(kot.parcel)}
+      <div class="items-container">${kot.items.map((i) => itemRow(i, kot)).join("")}</div>
       ${bump}
     </div>
   </div>`;

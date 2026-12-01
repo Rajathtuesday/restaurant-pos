@@ -32,6 +32,23 @@ printed bill needs a manager's PIN, as any change that lowers it. The billing sc
 when the outlet charges one or a dish has its own (`parcel.offered`); its cart shows what its own dishes add, by
 the same rule (`static/js/billing/parcel.js`, held equal by `orders/tests/test_parcel_parity.py`).
 
+## 2c. What the kitchen sees (since 1 December 2026)
+
+The charge is money; what goes out packed is the kitchen's question, with one more case: an
+order that leaves by its nature (`takeaway`, `web` and every app in `Order.OPERATOR_SOURCES`)
+is packed whatever the bill charges (an app charges its own packing). `orders/services/parcel.py`
+answers it once (`order_goes_packed`, `dish_goes_packed`, `parcel_banner`), and every KOT, the
+kitchen screen and every list of an order's dishes read it:
+
+```
+        KOT #12                         KOT #13
+TBL:T4  [Kitchen]                 *** PARCEL - ZOMATO ***
+-----------------------------     TBL:Walk-in  [Kitchen]
+2x [V] Paneer Tikka               -----------------------------
+1x [V] French Fries               1x [N] Copper Burger
+   >> PARCEL <<
+```
+
 > Sections 3 onwards describe the button-only design before 30 Nov 2026, kept for its history.
 
 ---

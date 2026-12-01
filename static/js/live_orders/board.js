@@ -6,6 +6,7 @@
  */
 import { rupees } from "../core/money.js";
 import { esc } from "../order_edit.js";
+import { parcelTag } from "../core/parcel_tag.js";
 
 const STATUS_LABEL = { pending: "Not sent", review: "Approve", sent: "Sent", preparing: "Cooking", ready: "Ready", served: "Served" };
 const KIND_LABEL = { table: "Dine-in", token: "Counter", takeaway: "Takeaway", online: "Online" };
@@ -64,7 +65,7 @@ function itemRow(o, i) {
   return (
     '<li class="lo-item">' +
       `<span class="lo-qty">${esc(i.quantity)}×</span>` +
-      `<div class="lo-name"><div class="lo-name-main">${esc(i.name)}${comp}</div>${subs}${note}</div>` +
+      `<div class="lo-name"><div class="lo-name-main">${esc(i.name)}${parcelTag(i)}${comp}</div>${subs}${note}</div>` +
       `<span class="lo-st st-${esc(i.status)}">${esc(STATUS_LABEL[i.status] || i.status)}</span>` +
       (acts ? `<div class="lo-acts">${acts}</div>` : "") +
     "</li>"

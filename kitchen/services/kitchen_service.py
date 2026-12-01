@@ -8,6 +8,7 @@ from django.utils import timezone
 from orders.models import OrderItem
 from kitchen.models import KOTBatch
 from orders.services.order_service import update_table_state
+from orders.services.parcel import dish_goes_packed, parcel_banner
 from orders.services.row_locks import lock_order_of_item
 
 # Matches tokens/views.py's _READY_STALE_MINUTES (the pickup display
@@ -108,6 +109,9 @@ def get_kitchen_data(user, station_name=None):
                 # no note at all), and what someone typed, each once.
                 "modifiers": [m.name for m in i.modifiers.all()],
                 "notes": i.typed_note,
+                # Leaves packed (orders/services/parcel.py): marked on the
+                # dish unless the whole ticket carries the banner.
+                "parcel": dish_goes_packed(kot.order, i),
             })
 
         if not items:
@@ -117,13 +121,29 @@ def get_kitchen_data(user, station_name=None):
             "id": kot.id,
             "kot_number": kot.kot_number,
             "station": kot.station.name if kot.station else "General",
-            "table": kot.order.table.name if kot.order.table else "Takeaway",
+            "table": ticket_where(kot.order, token),
+            # "PARCEL" or "PARCEL - ZOMATO" when every dish leaves packed
+            "parcel": parcel_banner(kot.order),
             "order_id": kot.order.id,
             "created_at": kot.created_at.isoformat(),
             "items": items
         })
 
     return data
+
+
+def ticket_where(order, token=None):
+    """Where a ticket's dishes go, at the top of its card: the table, the
+    token, or how the order came (Walk-in for a dine-in or counter order
+    without either, else Takeaway, Zomato, Website...). Until 1 Dec 2026
+    every order without a table said "Takeaway", a walk-in eating in too."""
+    if order.table_id:
+        return order.table.name
+    if token is not None:
+        return f"Token {token.display_number}"
+    if order.source in ("dine_in", "counter"):
+        return "Walk-in"
+    return order.get_source_display()
 
 
 # A dish's way through the kitchen, in order. "voided", and the two states

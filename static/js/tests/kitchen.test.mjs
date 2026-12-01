@@ -340,3 +340,22 @@ test("a dish's modifiers show on the kitchen card, each once, apart from the typ
   assert.match(html, /\+ Korean Chilli/);
   assert.match(html, /extra crispy/);
 });
+
+/* ---- what leaves packed (1 Dec 2026) ------------------------------------- */
+
+test("a dish ticked Pack as Takeaway is marked PARCEL on the kitchen ticket", () => {
+  // Until 1 Dec 2026 the tick reached the bill and stopped there: the cook saw nothing.
+  const html = boardHtml([kot(1, 2, [item(1, "sent", { name: "Paneer Tikka" }), item(2, "sent", { name: "French Fries", parcel: true })])], NOW);
+  assert.equal((html.match(/class="parcel-tag"/g) || []).length, 1, "the packed dish only");
+  assert.match(html, /French Fries<\/span><span class="parcel-tag">Parcel<\/span>/);
+  assert.doesNotMatch(html, /parcel-banner/);
+});
+
+test("a ticket whose every dish leaves packed carries one banner, not a mark per dish", () => {
+  const html = boardHtml([kot(1, 2, [item(1, "sent", { parcel: true }), item(2, "sent", { parcel: true })],
+    { parcel: "PARCEL - ZOMATO", table: "Zomato" })], NOW);
+  assert.match(html, /<div class="parcel-banner">PARCEL - ZOMATO<\/div>/);
+  assert.doesNotMatch(html, /parcel-tag/);
+  const sneaky = boardHtml([kot(2, 1, [item(3, "sent")], { parcel: "<img src=x onerror=a()>" })], NOW);
+  assert.doesNotMatch(sneaky, /<img/, "the banner is escaped");
+});

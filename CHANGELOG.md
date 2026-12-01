@@ -7,6 +7,20 @@ the source of truth.
 
 ---
 
+## 2026-12-01: The kitchen knows what leaves packed
+
+He asked how the kitchen would know a dish is a parcel: it didn't. A dish ticked "Pack as Takeaway" reached the bill and stopped there. The printed KOT read "1x [V] French Fries", the kitchen screen showed nothing, and every order without a table was headed "Takeaway" on the kitchen screen, a walk-in eating in too. On his "yes and i need it to be future proof".
+
+### Fixed
+- **One rule for what leaves packed** (`orders/services/parcel.py`: `order_goes_packed`, `dish_goes_packed`, `parcel_banner`): a dish ticked "Pack as Takeaway", or every dish of an order packed by the Parcel button, a takeaway, a delivery app or the website. App and takeaway orders go out packed whatever the bill charges (an app charges its own packing), so this is kept apart from the money rule (`pays_packing`). The delivery apps come from `Order.OPERATOR_SOURCES`, so a new app is packed with no second list to keep.
+- **The printed KOT** marks a dish packed alone with ">> PARCEL <<" under its line, and an order whose every dish is packed with one banner under the KOT number: "*** PARCEL ***", or "*** PARCEL - ZOMATO ***" so the cook knows whose bag it goes in. It fits a 58 mm roll. The browser-printed KOT (the receipt page at a counter) says the same.
+- **The kitchen screen** shows a PARCEL mark beside a packed dish and the banner across a packed ticket, big enough to read across the pass, in its dark and light modes. A ticket is headed by its table, its token, or how the order came (Walk-in, Zomato, Website...), not "Takeaway" for everything without a table.
+- **Billing's Active tab, the running order page and the live orders board** mark a packed dish the same way, from the same answer (`static/js/core/parcel_tag.js` draws it; no screen keeps a rule of its own).
+- The cashier's own words stay: the sheet's "Pack as Takeaway" and the cart's Takeaway tag.
+
+### Tests
+- `orders/tests/test_parcel_to_the_kitchen.py` (11; 10 fail on the old code, the 11th guards a dine-in ticket that says nothing), `kitchen/test_kitchen_parcel_browser.py` (the kitchen screen in a real browser), and JS tests in `kitchen`, `live_orders`, `running_order` and `billing`.
+
 ## 2026-11-30: A dish ticked "Pack as Takeaway" carries the parcel charge
 
 Seen on tuesdays.rasova.net in a real browser: a Lager Pint ticked "Pack as Takeaway" showed no parcel charge, and the bill had none. On his "no give the best option future proof".

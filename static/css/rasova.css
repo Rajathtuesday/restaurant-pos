@@ -620,3 +620,21 @@ main:has(~ .setup-checklist:not([hidden])) { padding-bottom: 5.5rem; }
 /* Icons in the worded buttons were the size of their 12.5px letters: too
    small to read once the word folds away. */
 .btn-luxury[data-fit] .bi, [data-fit] > .btn-luxury .bi, .printer-chip[data-fit] .bi { font-size: 1rem; }
+
+/* A dish that leaves packed (static/js/core/parcel_tag.js), on every list of
+   an order's dishes. Its own colour so it reads at a glance, light and dark. */
+.parcel-tag {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0 0.35rem;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    vertical-align: middle;
+    color: var(--gold-text);
+}
+

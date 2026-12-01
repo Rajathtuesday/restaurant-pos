@@ -10,7 +10,7 @@ from django.urls import reverse
 from core.errors import error_response
 from orders.exceptions import OrderError
 from orders.models import Order, OrderItem
-from orders.services.parcel import parcel_state
+from orders.services.parcel import dish_goes_packed, parcel_state
 from tablemerge.models import TableMerge
 
 logger = logging.getLogger("pos.orders")
@@ -178,7 +178,8 @@ def running_order_items(request):
                 "status": i.status,
                 "price": float(i.price),
                 "total": float(i.total_price),
-                "modifiers": [m.name for m in i.modifiers.all()]
+                "modifiers": [m.name for m in i.modifiers.all()],
+                "parcel": dish_goes_packed(order, i),
             })
 
         token = getattr(order, "token", None)
@@ -247,6 +248,7 @@ def running_order_data(request, order_id):
             "not_accepted": i.not_accepted,
             "is_complimentary": i.is_complimentary,
             "modifiers": [m.name for m in i.modifiers.all()],
+            "parcel": dish_goes_packed(order, i),
             **kitchen_stock_hint(i, is_manager, now),
         })
 

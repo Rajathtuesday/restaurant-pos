@@ -103,6 +103,7 @@
 <div class="kot-section">
   <div class="sep-solid"></div>
   <div class="kot-header">KOT #{{ kot.kot_number }}</div>
+  {% if parcel_banner %}<div class="kot-parcel">*** {{ parcel_banner }} ***</div>{% endif %}
   {% if token %}<div class="center small">Token: {{ token }}</div>
   {% elif order.table %}<div class="center small">Table: {{ order.table.name }}</div>{% endif %}
   {% if kot.station %}<div class="station-label">{{ kot.station.name }}</div>{% endif %}
@@ -112,6 +113,7 @@
     <span class="item-qty bold">{{ item.quantity }}x</span>
     <span> {% if item.menu_item.is_veg %}[V]{% else %}[N]{% endif %} {{ item.menu_item.name }}</span>
   </div>
+  {% if not parcel_banner and item.is_takeaway %}<div class="item-parcel">&gt;&gt; PARCEL &lt;&lt;</div>{% endif %}
   {% if item.typed_note %}<div class="item-note">* {{ item.typed_note }}</div>{% endif %}
   {% for mod in item.modifiers.all %}<div class="item-note">+ {{ mod.name }}</div>{% endfor %}
   {% endfor %}

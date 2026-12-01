@@ -12,6 +12,7 @@
 import { createLiveFeed } from "../core/live_feed.js";
 import { rupees } from "../core/money.js";
 import { esc } from "../order_edit.js";
+import { parcelTag } from "../core/parcel_tag.js";
 
 const STATUS_LABELS = { review: "Needs Approval" };
 
@@ -35,7 +36,7 @@ export function renderTableOrder(d) {
   let html = d.items.map((i) => `
     <div class="running-row d-flex flex-column align-items-start">
       <div class="d-flex justify-content-between w-100">
-        <span class="running-name">${esc(i.quantity)} × ${esc(i.name || "Item")}</span>
+        <span class="running-name">${esc(i.quantity)} × ${esc(i.name || "Item")}${parcelTag(i)}</span>
         <span class="status-badge ${statusClass(i.status)}">${esc(i.status)}</span>
       </div>
       ${modifiersLine(i)}
@@ -69,7 +70,7 @@ export function renderTokenOrder(d) {
       : `<span class="status-badge ${statusClass(i.status)}">${esc(STATUS_LABELS[i.status] || i.status)}</span>`;
     return `<div class="running-row d-flex flex-column">
       <div class="d-flex justify-content-between align-items-center w-100 running-line">
-        <span class="running-name">${esc(i.quantity)} × ${esc(i.name)}</span>
+        <span class="running-name">${esc(i.quantity)} × ${esc(i.name)}${parcelTag(i)}</span>
         <span class="running-total">${esc(rupees(i.total))}</span>
         ${statusCell}
       </div>

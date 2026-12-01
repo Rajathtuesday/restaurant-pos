@@ -258,6 +258,15 @@ the kitchen. At a counter (cafe, QSR) the KOT fires at payment. A station marked
 soon as sent" (a bar) treats a cancelled sent drink as poured: wastage, with a manager's
 PIN.
 
+What leaves packed reaches the kitchen from one rule (`orders/services/parcel.py`:
+`order_goes_packed`, `dish_goes_packed`, `parcel_banner`): a dish ticked "Pack as Takeaway"
+is marked PARCEL under its own line on every KOT (printed and in the browser) and on the
+kitchen screen; an order whose every dish leaves packed (the Parcel button, a takeaway, a
+delivery app, the website) carries one banner instead ("PARCEL", "PARCEL - ZOMATO"). Billing's
+Active tab, the running order page and live orders show the same mark
+(`static/js/core/parcel_tag.js`). The kitchen card is headed by the table, the token, or
+how the order came (Walk-in, Zomato...).
+
 KOT numbers count from 1 each business day (`DailyKOTCounter`, locked) and never repeat
 within one order: an order open across the day's start skips the numbers it holds. Send
 to Kitchen tapped twice makes one KOT; the second tap answers "Nothing new to send".

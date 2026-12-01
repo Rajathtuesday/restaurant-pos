@@ -203,3 +203,32 @@ body { overflow-x: hidden; }
 .state-note { text-transform: uppercase; letter-spacing: 1px; font-size: 0.75rem; }
 .loading-state .state-note { letter-spacing: 2px; font-size: 0.8rem; }
 .kitchen-spinner { width: 2rem; height: 2rem; border-width: 1px; color: var(--c-fresh); margin-bottom: 1rem; }
+
+/* What leaves packed (static/js/core/parcel_tag.js): the whole ticket under
+   one banner, else each packed dish marked. Big, so a cook sees it across
+   the pass. */
+.parcel-banner {
+    margin: 0 0 0.6rem;
+    padding: 0.35rem 0.6rem;
+    background: var(--c-fresh);
+    color: #111111;
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.14em;
+    text-align: center;
+    text-transform: uppercase;
+}
+.parcel-tag {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.45rem;
+    background: var(--c-fresh);
+    color: #111111;
+    border-radius: 3px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+

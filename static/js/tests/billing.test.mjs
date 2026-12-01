@@ -766,3 +766,12 @@ test("the dish sheet's note is only what was typed; the modifiers go as ids and 
   assert.deepEqual(line.modifiers, [3]);
   assert.deepEqual(line.modifier_names, ["Peri Peri"]);
 });
+
+test("billing's Active tab marks a dish that leaves packed, at a table and at the counter", () => {
+  const items = [{ id: 1, quantity: 1, name: "Fries", total: 220, status: "sent", parcel: true },
+    { id: 2, quantity: 2, name: "Paneer", total: 720, status: "sent" }];
+  for (const html of [renderTableOrder({ order_id: 4, items }), renderTokenOrder({ order_id: 4, order_status: "open", items })]) {
+    assert.equal((html.match(/class="parcel-tag"/g) || []).length, 1);
+    assert.match(html, /Fries<span class="parcel-tag">Parcel<\/span>/);
+  }
+});
