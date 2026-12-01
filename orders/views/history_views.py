@@ -365,7 +365,7 @@ def order_detail_api(request, order_id):
     # Location
     location = ""
     if order.table:
-        location = f"Table {order.table.name}"
+        location = order.table.label
     else:
         # No token is RelatedObjectDoesNotExist (an AttributeError): getattr's default.
         order_token = getattr(order, "token", None)

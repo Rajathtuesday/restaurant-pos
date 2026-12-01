@@ -200,8 +200,14 @@ def tables_data(request):
 @tenant_required
 @feature_required("floor_plan")
 def mark_table_cleaned(request, table_id):
+    """Mark as Cleaned, and Free Table on a table seated with no order
+    (static/js/tables/floor.js). A table that has an open order is never
+    freed by a tap: a floor that was behind (another phone started an order
+    there a moment ago) would hide a live order (1 Dec 2026)."""
     try:
         table = Table.objects.get(id=table_id, tenant=request.user.tenant, outlet=request.user.outlet)
+        if Order.objects.filter(table=table, status__in=["open", "billing"]).exists():
+            return JsonResponse({"error": f"{table.label} has an open order. Bill it or cancel it first."}, status=409)
         table.state = "free"
         table.save(update_fields=["state"])
         logger.info("User %s marked table %s as cleaned", request.user.username, table.name)

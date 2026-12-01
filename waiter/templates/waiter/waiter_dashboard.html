@@ -30,7 +30,7 @@
             <div class="call-card">
                 <div>
                     <div class="text-uppercase text-danger fw-bold" style="font-size:0.7rem;letter-spacing:2px;">Service Request</div>
-                    <div class="table-name">Table {{ call.table.name }}</div>
+                    <div class="table-name">{{ call.table.label }}</div>
                     <div class="call-time"><i class="bi bi-clock me-1"></i> {{ call.created_at|time:"H:i" }}</div>
                 </div>
                 <button type="button" class="btn-resolve" data-action="post" data-url="{% url 'resolve-waiter' call.id %}">
@@ -45,7 +45,7 @@
             <div class="call-card" style="border-top-color:#f59e0b;animation:pulse-warning 2s infinite;">
                 <div>
                     <div class="text-uppercase text-warning fw-bold" style="font-size:0.7rem;letter-spacing:2px;">Kitchen Message</div>
-                    <div class="table-name" style="font-size:1.8rem;">Table {{ msg.order.table.name|default:"Walk-in" }}</div>
+                    <div class="table-name" style="font-size:1.8rem;">{{ msg.order.table.label|default:"Walk-in" }}</div>
                     <div class="mb-2 fw-semibold text-danger">{{ msg.message }}</div>
                     <div class="call-time"><i class="bi bi-clock me-1"></i> {{ msg.created_at|time:"H:i" }}</div>
                 </div>

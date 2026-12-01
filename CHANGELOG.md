@@ -7,6 +7,19 @@ the source of truth.
 
 ---
 
+## 2026-12-01: A table split off a busy table says Seated, and every screen names a table once
+
+His recording on tuesdays.rasova.net: two tables were combined and split again while the main table's order was open. The table that had been joined stayed "Ordering" with no order of its own, and its sheet's "Show Running Order" opened /order/null/, a 404. After the main table's bill was paid it stayed taken. The same recording showed the waiter's screen saying "Table Table 2", and the floor saying "0 Total Tables" while it loaded.
+
+### Fixed
+- **A table with people and no order is "Seated"** (`static/js/tables/floor.js`: `seated`). Left that way by a split while the main table's order was open, or by a seated reservation, its card says Seated with Add and More, and its sheet offers Add Items and Free Table. No running order, no bill, no transfer: there is no order for them to act on. A table with its order keeps every button.
+- **Free Table** (lifted by the owner, 1 Dec) frees such a table through the same server action as Mark as Cleaned (`mark_table_cleaned`), which now refuses a table that has an open or billing order: a floor that was behind can never hide a live order with one tap.
+- **A table is called what the restaurant named it, once** (`Table.label`: the name as typed, "Table " in front only for a bare number). Five places put their own "Table " in front of names that already start with it: the waiter's kitchen message and service request cards, the guest's menu on their phone, the printed QR cards, and the order history's "where". "Window" no longer reads "Table Window".
+- **The floor's four numbers show "…" until the floor has loaded**, not "0 Total Tables".
+
+### Tests
+- `orders/tests/test_table_label.py` (5; all fail on the old code), `orders/tests/test_seated_table.py` (5; the refused tap and the loading numbers fail on the old code, the rest guard), a seated table and Free Table in `static/js/tests/tables.test.mjs` (2, both fail on the old code), and `orders/tests/test_tables_browser.py` `SeatedTableTest`: split, sheet, Free Table in a real browser (fails on the old code).
+
 ## 2026-12-01: Logout lands on the sign-in page again
 
 He pressed Logout on spice.rasova.net and the page showed `{"error": "You're signed out. Sign in again to carry on.", "signed_out": true}`, the answer meant for a page's scripts (28 Nov), instead of the sign-in page.

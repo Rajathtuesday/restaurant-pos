@@ -43,7 +43,7 @@
         {% for table in tables %}
         <div class="qr-card">
             <div class="restaurant-name">{{ request.user.tenant.name }}</div>
-            <div class="table-name">Table {{ table.name }}</div>
+            <div class="table-name">{{ table.label }}</div>
             <div class="qr-image">
                 <div class="qr-draw" data-qr="{{ menu_base_url }}{{ table.qr_token }}/" data-qr-size="158" data-qr-label="QR for {{ table.name }}"></div>
             </div>

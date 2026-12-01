@@ -236,6 +236,38 @@ class CombineTest(FloorPlanBase):
         self.assertFalse(TableMerge.objects.filter(primary_table=self.door, is_active=True).exists())
 
 
+class SeatedTableTest(FloorPlanBase):
+    """1 Dec 2026, his recording: a table combined with another and split
+    again while that table's order was open stayed "Ordering" with no order,
+    and its sheet's "Show Running Order" opened /order/null/."""
+
+    def test_a_table_split_off_a_busy_table_says_seated_and_can_be_freed(self):
+        from tablemerge.services import merge_tables, unmerge_tables
+        unmerge_tables(self.manager, merge_tables(self.manager, self.window.id, [self.door.id]).id)
+        seen = self.browse([
+            ("sheet", CARD + """
+                const links = Array.from(card("Door").querySelectorAll("[data-url]")).map((b) => b.dataset.url);
+                const look = { status: card("Door").querySelector(".table-status").textContent, links };
+                tap("Door", "table.more");
+                await shown("actionModal");
+                return { look, buttons: t.all("#actionModalButtons button").map((b) => b.textContent.trim()) };
+            """),
+            ("free", CARD + """
+                t.click('#actionModalButtons [data-action="table.free"]');
+                const said = await toast();
+                await t.until(() => statusOf("Door") === "free");
+                return said;
+            """),
+        ])
+        self.assertEqual(seen["sheet"], {"look": {"status": "seated", "links": [f"/billing/?table={self.door.id}"]},
+                                         "buttons": ["Add Items", "Free Table"]})
+        self.assertEqual(seen["free"], "Table Freed")
+        self.door.refresh_from_db()
+        self.assertEqual(self.door.state, "free")
+        self.order.refresh_from_db()
+        self.assertEqual((self.order.status, self.order.table_id), ("open", self.window.id))
+
+
 class QrOrderTest(FloorPlanBase):
 
     def test_a_guests_qr_order_is_approved_from_the_floor(self):

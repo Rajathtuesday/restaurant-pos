@@ -155,6 +155,7 @@ delegate(document.body, {
   "table.more": (button) => openMore(button.dataset.id),
   "table.bill": (button) => actions.bill(button.dataset.order),
   "table.clean": (button) => actions.clean(button.dataset.id),
+  "table.free": (button) => actions.free(button.dataset.id),
   "table.unmerge": (button) => actions.unmerge(button.dataset.id),
   "table.approve": (button) => actions.approve(button.dataset.order),
   "table.approveOne": async (button) => {

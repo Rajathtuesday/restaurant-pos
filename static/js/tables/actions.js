@@ -68,6 +68,15 @@ export function createTableActions({ api, ui, urls, refresh, go, closeSheets = (
       });
     },
 
+    /* A table seated with no order, its party gone: free it. The server
+       refuses when the table has an open order after all. */
+    free(tableId) {
+      return once("clean:" + tableId, async () => {
+        await api.post(withId(urls.clean_table, tableId), {});
+        await done("Table Freed");
+      });
+    },
+
     unmerge(tableId) {
       return once("unmerge:" + tableId, async () => {
         const answer = await ui.confirm("Unmerge these tables?", "Every table linked to this one becomes its own table again.", "Unmerge");

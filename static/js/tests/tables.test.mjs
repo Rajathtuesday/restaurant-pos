@@ -128,6 +128,30 @@ test("the More sheet offers what fits the table", () => {
   assert.equal(moreSheet(FLOOR[4], URLS).note, "Customer added items via QR");
 });
 
+test("a table seated with no order offers only what works on it (1 Dec 2026)", () => {
+  // Left "ordering" by an unmerge while the main table's order was open, or
+  // by a seated reservation: "Show Running Order" opened /order/null/.
+  const actionsIn = (t) => Array.from(moreSheet(t, URLS).buttons.matchAll(/data-action="([^"]+)"(?: data-(?:url|id|order)="([^"]*)")?/g)).map((m) => [m[1], m[2]]);
+  for (const status of ["ordering", "preparing", "served", "billing"]) {
+    const seated = table(9, status);
+    const html = floorHtml([seated], URLS);
+    assert.ok(!html.includes("null"), `${status}: ${html}`);
+    assert.ok(!html.includes("table.bill") && !html.includes("/bill/"), status);
+    assert.match(html, /data-action="table\.go" data-url="\/billing\/\?table=9"/);
+    assert.match(html, /data-action="table\.more" data-id="9"/);
+    assert.match(html, /<div class="table-status [^"]*">seated<\/div>/);
+    assert.match(html, /Seated<\/div>/, "the chip says Seated, not 0m");
+    assert.deepEqual(actionsIn(seated), [["table.go", "/billing/?table=9"], ["table.free", "9"]], status);
+    assert.equal(moreSheet(seated, URLS).note, "Seated, no order yet");
+  }
+  assert.deepEqual(actionsIn(table(9, "ordering", { is_primary: true })),
+    [["table.go", "/billing/?table=9"], ["table.free", "9"], ["table.unmerge", "9"]]);
+  assert.equal(canTransfer(table(9, "ordering")), false);
+  // a table with its order keeps every button
+  assert.deepEqual(actionsIn(table(8, "ordering", { order_id: 80 })),
+    [["table.go", "/billing/?table=8"], ["table.go", "/order/80/"], ["table.transfer", "8"], ["table.bill", "80"]]);
+});
+
 test("each guest dish waiting on the sheet has a tick and a cross of its own", () => {
   const html = guestDishes(FLOOR[4]);
   assert.match(html, /data-guest-item="501"/);
@@ -341,6 +365,17 @@ test("Mark Clean frees the table, closes the sheet and redraws the floor", async
   assert.deepEqual(r.api.calls, [{ url: "/clean-table/4/", body: {} }]);
   assert.deepEqual(r.ui.calls.toast, [["Table Cleaned", "success"]]);
   assert.deepEqual([r.seen.closed, r.seen.refreshed], [1, 1]);
+});
+
+test("Free Table frees a seated table the same way, and says so in its own words", async () => {
+  const r = rig([{ success: true }]);
+  await r.actions.free("9");
+  assert.deepEqual(r.api.calls, [{ url: "/clean-table/9/", body: {} }]);
+  assert.deepEqual(r.ui.calls.toast, [["Table Freed", "success"]]);
+  assert.deepEqual([r.seen.closed, r.seen.refreshed], [1, 1]);
+  const refusedRig = rig([refused()]);
+  assert.equal(await refusedRig.actions.free(9), false, "the server keeps a table that has an open order");
+  assert.deepEqual([refusedRig.ui.calls.toast, refusedRig.seen.refreshed], [[], 1]);
 });
 
 test("offline or refused, no success is claimed, the sheet stays, and the floor is asked for again", async () => {

@@ -28,6 +28,12 @@ const LOOK = {
 };
 
 export const statusOf = (table) => table.status || "free";
+
+/* People at the table and no order yet: a seated reservation, or a table
+   that was joined to another and split off while that table's order was
+   open (tablemerge/services.py). An order's buttons have nothing to act on
+   there: "Show Running Order" opened /order/null/ (1 Dec 2026). */
+export const seated = (table) => !table.order_id && !["free", "merged", "cleaning"].includes(statusOf(table));
 const isActive = (table) => ACTIVE.includes(statusOf(table));
 
 /* The numbers the strip and the metric cards show. */
@@ -105,6 +111,12 @@ function cardParts(t, to) {
       actions: button({ action: "table.clean", attrs: { id: t.id }, label: "Mark Clean", cls: "btn-card-action btn-card-primary w-100" }),
     };
   }
+  if (seated(t)) {
+    return {
+      timer: '<div class="table-timer status-ordering"><i class="bi bi-person"></i> Seated</div>',
+      actions: go(to.billing(t.id), stacked("bi-cart-plus", "Add"), "btn-card-action", "Add Items") + more,
+    };
+  }
   if (status === "billing") {
     return {
       timer: '<div class="table-timer status-billing"><i class="bi bi-receipt"></i> Billing</div>',
@@ -155,7 +167,7 @@ function card(t, to) {
         <div class="d-flex align-items-center flex-wrap"><h3 class="table-name mb-0">${esc(t.name)}</h3></div>
         ${timer}
       </div>
-      <div class="table-status ${statusClass}">${esc(status.replace("_", " "))}</div>
+      <div class="table-status ${statusClass}">${esc(seated(t) ? "seated" : status.replace("_", " "))}</div>
       ${cooking}
       ${merge}
       <div class="mt-auto"><div class="card-actions">${actions}</div></div>
@@ -224,6 +236,14 @@ export function moreSheet(t, urls) {
     return {
       note: "Table needs to be cleaned",
       buttons: button({ action: "table.clean", attrs: { id: t.id }, label: '<i class="bi bi-stars me-2"></i>Mark as Cleaned', cls: "btn-luxury w-100 btn-sheet-clean" }),
+    };
+  }
+  if (seated(t)) {
+    return {
+      note: "Seated, no order yet",
+      buttons: go(to.billing(t.id), "Add Items")
+        + button({ action: "table.free", attrs: { id: t.id }, label: "Free Table", cls: "btn-luxury w-100" })
+        + unmerge,
     };
   }
   if (status === "billing") {

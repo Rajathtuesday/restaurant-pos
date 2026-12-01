@@ -56,6 +56,16 @@ class Table(TenantScopedModel):
     def __str__(self):
         return self.name
 
+    @property
+    def label(self):
+        """What a screen calls this table: the name as the restaurant typed
+        it ("Table 2", "Window", "T-4"), with "Table " in front only when the
+        name is a bare number ("7" reads "Table 7"). Setup names tables
+        "Table 1", "Table 2", so a screen that put its own "Table " in front
+        said "Table Table 2" (1 Dec 2026)."""
+        name = (self.name or "").strip()
+        return f"Table {name}" if name.isdigit() else name
+
 
 # =====================================================
 # ORDER

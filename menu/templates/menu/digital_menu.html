@@ -36,7 +36,7 @@
             </button>
         </div>
         <div class="branch-info d-flex justify-content-center align-items-center gap-2 mt-2">
-            <span>{{ outlet.name }} &middot; {% if table %}Table {{ table.name }}{% else %}Counter Order{% endif %}</span>
+            <span>{{ outlet.name }} &middot; {% if table %}{{ table.label }}{% else %}Counter Order{% endif %}</span>
             {% if table %}
             <button type="button" class="call-waiter-btn" id="callWaiterBtn" data-action="waiter.call">
                 <i class="bi bi-bell"></i><span id="callWaiterLabel">Call Waiter</span>
