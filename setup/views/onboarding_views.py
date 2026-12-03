@@ -9,6 +9,7 @@ from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from orders.models import Table
+from orders.services.table_names import clean_name, name_taken
 from menu.models import MenuCategory, MenuItem
 from setup.models import PaymentConfig
 from core.decorators import tenant_required
@@ -16,6 +17,15 @@ from accounts.models import User
 from tenants.models import Tenant, RESERVED_SLUGS, read_gstin
 
 logger = logging.getLogger("pos.setup")
+
+
+def _add_table_once(tenant, outlet, name):
+    """A table, unless the outlet already has one by that name in any case
+    (orders/services/table_names.py). Going back a step and saving again
+    adds nothing twice."""
+    name = clean_name(name)
+    if name and not name_taken(outlet, name):
+        Table.objects.create(tenant=tenant, outlet=outlet, name=name, is_active=True)
 
 
 # -------------------------------------------------
@@ -159,19 +169,12 @@ def onboarding_wizard(request):
                         count = int(table_count)
                         if 1 <= count <= 200:
                             for i in range(1, count + 1):
-                                tname = f"{table_prefix}{i}"
-                                Table.objects.get_or_create(
-                                    tenant=tenant, outlet=outlet, name=tname,
-                                    defaults={"is_active": True}
-                                )
+                                _add_table_once(tenant, outlet, f"{table_prefix}{i}")
                     except (ValueError, TypeError):
                         pass
                 custom_name = request.POST.get("custom_table_name", "").strip()
                 if custom_name:
-                    Table.objects.get_or_create(
-                        tenant=tenant, outlet=outlet, name=custom_name,
-                        defaults={"is_active": True}
-                    )
+                    _add_table_once(tenant, outlet, custom_name)
             return redirect("/setup/onboard/?step=5")
 
     # ── STEP 5: Payment + done ───────────────────

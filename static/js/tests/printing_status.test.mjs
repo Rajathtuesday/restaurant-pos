@@ -29,6 +29,20 @@ test("jobs printing right now are not a fault", () => {
   assert.equal(said.text, "Printing 2");
 });
 
+test("a long silence is said in hours or days, the way a person says it (2 Dec 2026)", () => {
+  // The demo's chip read "Print app not seen for 14415 min" (an outside review).
+  const says = (seconds) => describePrinting(state({ agent_seen_seconds: seconds })).text;
+  assert.equal(says(600), "Print app not seen for 10 min");
+  assert.equal(says(59 * 60), "Print app not seen for 59 min");
+  assert.equal(says(60 * 60), "Print app not seen for 1 h");
+  assert.equal(says(3 * 3600 + 20 * 60), "Print app not seen for 3 h");
+  assert.equal(says(47 * 3600), "Print app not seen for 47 h");
+  assert.equal(says(2 * 86400), "Print app not seen for 2 days");
+  assert.equal(says(14415 * 60), "Print app not seen for 10 days");
+  assert.equal(describePrinting(state({ waiting: 2, oldest_seconds: 5 * 3600, agent_seen_seconds: 5 })).text,
+    "2 waiting to print (5 h)");
+});
+
 test("an agent silent for more than two minutes: red, and what to open", () => {
   const phone = describePrinting(state({ agent_seen_seconds: 600 }), { platform: ANDROID });
   assert.deepEqual(phone, {

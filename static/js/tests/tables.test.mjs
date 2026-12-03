@@ -50,8 +50,23 @@ const FLOOR = [
 /* ---- what the floor shows ------------------------------------------------- */
 
 test("the numbers: free, active, awaiting payment, stuck, needing approval", () => {
-  assert.deepEqual(summarise(FLOOR), { total: 7, free: 1, active: 4, billing: 1, stuck: 1, approval: 1 });
-  assert.deepEqual(summarise([]), { total: 0, free: 0, active: 0, billing: 0, stuck: 0, approval: 0 });
+  assert.deepEqual(summarise(FLOOR), { total: 7, free: 1, active: 4, linked: 1, cleaning: 1, billing: 1, stuck: 1, approval: 1 });
+  assert.deepEqual(summarise([]), { total: 0, free: 0, active: 0, linked: 0, cleaning: 0, billing: 0, stuck: 0, approval: 0 });
+});
+
+test("the numbers always add up, and the tables in no number are named on the strip (2 Dec 2026)", () => {
+  // An outside review of the demo: "16 total, 10 free, 4 active: where are
+  // the other 2?" Linked and cleaning tables were counted nowhere you could see.
+  const kinds = ["free", "ordering", "preparing", "served", "billing", "cleaning", "merged", "needs_approval"];
+  for (let n = 0; n < 50; n += 1) {
+    const floor = Array.from({ length: 1 + (n % 9) }, (_, i) => table(i + 1, kinds[(i * 7 + n) % kinds.length], { order_id: 10 + i }));
+    const sum = summarise(floor);
+    assert.equal(sum.free + sum.active + sum.linked + sum.cleaning, sum.total, JSON.stringify(sum));
+  }
+  const strip = floorHtml(FLOOR, URLS).split('<div class="table-card')[0];
+  assert.match(strip, /1 linked/);
+  assert.match(strip, /1 cleaning/);
+  assert.ok(!floorHtml([table(1, "free")], URLS).includes("linked"), "nothing to name, nothing said");
 });
 
 test("a table waiting to pay is not counted as stuck, however long it has waited", () => {

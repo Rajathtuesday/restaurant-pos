@@ -142,6 +142,8 @@ html.dark .btn-close { filter: invert(1); }
 .chip-warn   { background: rgba(249,115,22,.1); color: var(--warning-text); border: 1px solid rgba(249,115,22,.3); }
 .chip-info   { background: rgba(6,182,212,.1);  color: #06b6d4; border: 1px solid rgba(6,182,212,.3); }
 .chip-ok     { background: rgba(16,185,129,.1); color: var(--success-text); border: 1px solid rgba(16,185,129,.3); }
+/* Tables in no number card (linked, cleaning): named, not alarming. */
+.chip-quiet  { background: transparent; color: var(--text-muted); border: 1px solid var(--border-color); }
 
 /* The header */
 .brand-link { text-decoration: none; color: inherit; }
@@ -156,6 +158,8 @@ html.dark .btn-close { filter: invert(1); }
 .metric-card--billing { --accent-gold: #06b6d4; }
 .floor-legend { font-size: 0.75rem; letter-spacing: 1px; font-weight: 600; }
 .legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+/* The gold circle on a busy table: the initials of who took the order (the legend says so). */
+.legend-initials { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-gold); color: var(--on-gold, #111111); font-size: 0.75rem; font-weight: 800; margin-right: 6px; letter-spacing: 0; }
 .alert-strip-label { color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; font-size: 0.75rem; }
 
 /* Card buttons with a colour of their own, at rest and under the pointer */

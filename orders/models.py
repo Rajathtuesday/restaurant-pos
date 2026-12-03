@@ -12,6 +12,7 @@ from orders.services.tax_engine import (
     COMPOSITION, GST, REGULAR, VAT, Line, compute as compute_tax, rows_from_summary, sections_from_summary,
 )
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -52,6 +53,18 @@ class Table(TenantScopedModel):
         indexes = [
             models.Index(fields=["tenant", "outlet"]),
         ]
+        constraints = [
+            # Each name once in an outlet, ignoring case (orders/services/
+            # table_names.py says it in words first; this is the floor under it).
+            models.UniqueConstraint(Lower("name"), "outlet", condition=Q(is_active=True),
+                                    name="table_name_once_per_outlet"),
+        ]
+
+    def save(self, *args, **kwargs):
+        # One space between words, none at the ends: " t10" and "t10" are one name.
+        from orders.services.table_names import clean_name
+        self.name = clean_name(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

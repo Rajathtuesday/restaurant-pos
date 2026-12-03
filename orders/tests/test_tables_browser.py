@@ -123,6 +123,7 @@ class FloorTest(FloorPlanBase):
         self.assertEqual(floor["sections"], ["Hall", "Patio"])
         self.assertEqual(floor["stats"], ["4", "2", "1", "0"])
         self.assertIn("All clear", floor["strip"])
+        self.assertIn("1 cleaning", floor["strip"], "4 tables = 2 free + 1 active + 1 cleaning, all on screen")
         self.assertEqual(floor["waiter"], "AR")
         self.assertEqual(floor["swatch"], "rgb(16, 185, 129)")
         self.assertEqual(floor["inline"], 0)

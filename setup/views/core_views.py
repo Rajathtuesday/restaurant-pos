@@ -6,12 +6,13 @@ import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from orders.models import Table
+from orders.services.table_names import TableNameTaken, check_name, clean_name, next_numbered_names
 from orders.services.table_order import by_name
 from menu.models import MenuCategory, MenuItem
 from tenants.models import NO_GSTIN_MESSAGE, Outlet, read_bill_code, read_gstin
@@ -105,25 +106,13 @@ def setup_tables(request):
 
             return redirect("setup_tables")
 
-        existing_count = tables.count()
-
-        new_tables = []
-
-        for i in range(1, count + 1):
-
-            number = existing_count + i
-
-            new_tables.append(
-
-                Table(
-                    tenant=tenant,
-                    outlet=outlet,
-                    name=f"Table {number}"
-                )
-
-            )
-
-        Table.objects.bulk_create(new_tables)
+        # Numbered on from the highest "Table N", skipping any name in use:
+        # numbering from the count of tables made "Table 3" twice once a
+        # table had been renamed (orders/services/table_names.py).
+        Table.objects.bulk_create([
+            Table(tenant=tenant, outlet=outlet, name=name)
+            for name in next_numbered_names(outlet, count)
+        ])
 
         messages.success(request, f"{count} tables added successfully")
 
@@ -887,13 +876,18 @@ def rename_table(request, table_id):
     try:
         table = get_object_or_404(Table, id=table_id, tenant=request.user.tenant, outlet=request.user.outlet)
         data = json.loads(request.body)
-        new_name = data.get("name", "").strip()
+        new_name = clean_name(data.get("name", ""))
         if not new_name:
             return JsonResponse({"success": False, "error": "Name cannot be empty"})
 
-        table.name = new_name
-        table.save(update_fields=["name"])
+        table.name = check_name(table.outlet, new_name, exclude_id=table.id)
+        with transaction.atomic():
+            table.save(update_fields=["name"])
         return JsonResponse({"success": True})
+    except TableNameTaken as e:
+        return JsonResponse({"success": False, "error": str(e)})
+    except IntegrityError:          # the same name, given on another screen this instant
+        return JsonResponse({"success": False, "error": f"There is already a table called {new_name}."})
     except Http404:
         raise
     except Exception:

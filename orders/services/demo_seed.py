@@ -7,11 +7,13 @@ tool for local development, left untouched).
 
 Idempotent by design: safe to run once by hand to set the tenant up, and
 safe to run again on a schedule to wipe out whatever a visitor did and
-hand the next one a fresh-looking floor plan. Never deletes and recreates
-the tenant/outlet/owner/tables/menu themselves (those are stable, get_or_create
-only) -- only the transactional data (orders/items/payments) actually gets
-wiped and reseeded every run, since that's the only part a demo visitor can
-mess up.
+hand the next one a fresh-looking floor plan. The tenant, outlet, owner and
+menu are kept (get_or_create; a visitor in trailer mode cannot edit the
+menu, staff or settings: accounts/demo_restrictions.py). Wiped and reseeded
+every run: the orders, payments and bill numbers, and the floor itself
+(_reset_floor). A visitor can add tables, rename them, join them, leave one
+seated and call a waiter; until 2 Dec 2026 all of that survived every reset,
+and two outside reviewers judged Rasova on a floor of strangers' leftovers.
 """
 import random
 from decimal import Decimal
@@ -121,6 +123,11 @@ def _ensure_tenant_and_owner():
         owner.tenant = tenant
         owner.outlet = outlet
         owner.save(update_fields=["tenant", "outlet"])
+    # A name, so a busy table's gold circle reads "DO", not the "D" of
+    # "demo_owner" that an outside review could not place (2 Dec 2026).
+    if (owner.first_name, owner.last_name) != ("Demo", "Owner"):
+        owner.first_name, owner.last_name = "Demo", "Owner"
+        owner.save(update_fields=["first_name", "last_name"])
 
     return tenant, outlet, owner
 
@@ -150,10 +157,29 @@ def _ensure_payment_config(tenant, outlet):
     config.save(update_fields=["cash_enabled", "upi_enabled", "card_enabled", "upi_id"])
 
 
-def _ensure_tables(tenant, outlet):
+def _reset_floor(tenant, outlet):
+    """The floor as the seed made it: T1 to T8 in the Main Hall, each once,
+    free, no joins, no waiter calls, no reservations. Everything a visitor
+    added goes (orders and reservations let go of a table, joins and calls
+    go with it). Run after the orders are cleared, before they are reseeded."""
+    from crm.models import Reservation
+    from tablemerge.models import TableMerge
+    from waiter.models import WaiterCall
+
+    TableMerge.objects.filter(tenant=tenant).delete()
+    WaiterCall.objects.filter(tenant=tenant).delete()
+    Reservation.objects.filter(tenant=tenant).delete()
+    keep = {}
+    for table in Table.objects.filter(tenant=tenant).order_by("id"):
+        if table.outlet_id == outlet.id and table.name in _TABLE_NAMES and table.name not in keep:
+            keep[table.name] = table
+        else:
+            table.delete()
     tables = []
     for name in _TABLE_NAMES:
-        table, _ = Table.objects.get_or_create(tenant=tenant, outlet=outlet, name=name)
+        table = keep.get(name) or Table(tenant=tenant, outlet=outlet, name=name)
+        table.section, table.state, table.is_active = "Main Hall", "free", True
+        table.save()
         tables.append(table)
     return tables
 
@@ -208,7 +234,10 @@ def _seed_order_history(tenant, outlet, items_by_name, owner):
     """
     rng = random.Random(42)
     all_items = list(items_by_name.values())
-    now = timezone.now()
+    # The restaurant's clock (settings.TIME_ZONE), so "lunch at 12" is noon
+    # in India. On timezone.now()'s UTC clock it was 17:30, and dinner fell
+    # after midnight; the hourly chart read UTC too and hid it (2 Dec 2026).
+    now = timezone.localtime()
 
     for day_offset in range(_HISTORY_DAYS, -1, -1):
         day = now - timedelta(days=day_offset)
@@ -218,7 +247,14 @@ def _seed_order_history(tenant, outlet, items_by_name, owner):
                 second=0, microsecond=0,
             )
             if order_time > now:
-                order_time = now
+                # Today's rush that has not come yet. Every such bill used to
+                # be paid at the moment of the reset: one spike on today's
+                # chart (an outside review, 2 Dec 2026). It is paid instead in
+                # an hour of this morning that has already gone, or not at all.
+                gone = list(range(8, now.hour))
+                if not gone:
+                    continue
+                order_time = day.replace(hour=rng.choice(gone), minute=rng.randint(0, 59), second=0, microsecond=0)
 
             order = Order.objects.create(
                 tenant=tenant, outlet=outlet, created_by=owner,
@@ -257,42 +293,39 @@ def _clear_transactional_data(tenant):
     BillSeries.objects.for_tenant(tenant).delete()
 
 
+def _seed_order(tenant, outlet, table, owner, items_by_name, dishes):
+    """An open order whose dishes went to the kitchen the way a waiter's do
+    (a real kitchen ticket), then moved on to where the demo shows them.
+    Dishes made straight in their final status had no ticket: the floor
+    said "T1, 1 in kitchen" while the Kitchen screen said "All Caught Up"
+    (2 Dec 2026)."""
+    from kitchen.services.kot_service import create_kot
+
+    order = Order.objects.create(tenant=tenant, outlet=outlet, table=table, created_by=owner,
+                                 status="open", source="dine_in")
+    made = []
+    for name, quantity, status in dishes:
+        dish = items_by_name[name]
+        made.append((OrderItem.objects.create(
+            order=order, menu_item=dish, quantity=quantity, price=dish.price, gst_percentage=Decimal("5"),
+            total_price=dish.price * quantity, status="pending"), status))
+    create_kot(owner, order, print_on_create=False)          # pending -> sent, on a ticket
+    for item, status in made:
+        OrderItem.objects.filter(pk=item.pk).update(status=status)
+    order.recalculate_totals()
+    return order
+
+
 def _seed_sample_orders(tenant, outlet, tables, items_by_name, owner):
     # Table 1: an order already open mid-service, so the floor plan never
-    # looks like an empty shell the moment someone lands on it.
-    order1 = Order.objects.create(
-        tenant=tenant, outlet=outlet, table=tables[0], created_by=owner,
-        status="open", source="dine_in",
-    )
-    OrderItem.objects.create(
-        order=order1, menu_item=items_by_name["Paneer Tikka"], quantity=1,
-        price=items_by_name["Paneer Tikka"].price, gst_percentage=Decimal("5"),
-        total_price=items_by_name["Paneer Tikka"].price, status="served",
-    )
-    OrderItem.objects.create(
-        order=order1, menu_item=items_by_name["Butter Naan"], quantity=2,
-        price=items_by_name["Butter Naan"].price, gst_percentage=Decimal("5"),
-        total_price=items_by_name["Butter Naan"].price * 2, status="preparing",
-    )
-    order1.recalculate_totals()
-
+    # looks like an empty shell the moment someone lands on it, and the
+    # Kitchen screen has a ticket being cooked.
+    _seed_order(tenant, outlet, tables[0], owner, items_by_name,
+                [("Paneer Tikka", 1, "served"), ("Butter Naan", 2, "preparing")])
     # Table 3: a second table, further along, so the demo shows more than
     # one state at a glance.
-    order2 = Order.objects.create(
-        tenant=tenant, outlet=outlet, table=tables[2], created_by=owner,
-        status="open", source="dine_in",
-    )
-    OrderItem.objects.create(
-        order=order2, menu_item=items_by_name["Butter Chicken"], quantity=1,
-        price=items_by_name["Butter Chicken"].price, gst_percentage=Decimal("5"),
-        total_price=items_by_name["Butter Chicken"].price, status="served",
-    )
-    OrderItem.objects.create(
-        order=order2, menu_item=items_by_name["Mango Lassi"], quantity=2,
-        price=items_by_name["Mango Lassi"].price, gst_percentage=Decimal("5"),
-        total_price=items_by_name["Mango Lassi"].price * 2, status="served",
-    )
-    order2.recalculate_totals()
+    _seed_order(tenant, outlet, tables[2], owner, items_by_name,
+                [("Butter Chicken", 1, "served"), ("Mango Lassi", 2, "served")])
 
 
 def create_or_reset_demo_tenant():
@@ -307,11 +340,11 @@ def create_or_reset_demo_tenant():
     tenant, outlet, owner = _ensure_tenant_and_owner()
     _ensure_feature_overrides(tenant)
     _ensure_payment_config(tenant, outlet)
-    tables = _ensure_tables(tenant, outlet)
     items_by_name = _ensure_menu(tenant, outlet)
     _ensure_inventory(tenant, outlet)
 
     _clear_transactional_data(tenant)
+    tables = _reset_floor(tenant, outlet)
     _seed_sample_orders(tenant, outlet, tables, items_by_name, owner)
     _seed_order_history(tenant, outlet, items_by_name, owner)
 

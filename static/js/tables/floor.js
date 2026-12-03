@@ -36,16 +36,22 @@ export const statusOf = (table) => table.status || "free";
 export const seated = (table) => !table.order_id && !["free", "merged", "cleaning"].includes(statusOf(table));
 const isActive = (table) => ACTIVE.includes(statusOf(table));
 
-/* The numbers the strip and the metric cards show. */
+/* The numbers the strip and the metric cards show. Every table is in one
+   of free, active, linked or cleaning, so those four always add up to the
+   total; linked and cleaning have no card of their own and are named on the
+   strip (2 Dec 2026: "16 total, 10 free, 4 active: where are the other 2?"). */
 export function summarise(tables) {
   const count = (test) => tables.filter(test).length;
   const total = tables.length;
   const free = count((t) => statusOf(t) === "free");
-  const idle = count((t) => statusOf(t) === "cleaning" || statusOf(t) === "merged");
+  const linked = count((t) => statusOf(t) === "merged");
+  const cleaning = count((t) => statusOf(t) === "cleaning");
   return {
     total,
     free,
-    active: total - free - idle,
+    active: total - free - linked - cleaning,
+    linked,
+    cleaning,
     billing: count((t) => statusOf(t) === "billing"),
     stuck: count((t) => isActive(t) && (t.elapsed || 0) > STUCK_AFTER),
     approval: count((t) => statusOf(t) === "needs_approval"),
@@ -181,6 +187,8 @@ function strip(sum) {
   if (sum.stuck > 0) html += `<span class="alert-chip chip-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${sum.stuck} stuck &gt;30m</span>`;
   if (sum.approval > 0) html += `<span class="alert-chip chip-warn"><i class="bi bi-hourglass-split"></i> ${sum.approval} need approval</span>`;
   if (sum.billing > 0) html += `<span class="alert-chip chip-info"><i class="bi bi-receipt"></i> ${sum.billing} awaiting payment</span>`;
+  if (sum.linked > 0) html += `<span class="alert-chip chip-quiet"><i class="bi bi-link-45deg"></i> ${sum.linked} linked</span>`;
+  if (sum.cleaning > 0) html += `<span class="alert-chip chip-quiet"><i class="bi bi-stars"></i> ${sum.cleaning} cleaning</span>`;
   if (clean) html += '<span class="alert-chip chip-ok"><i class="bi bi-check-circle-fill"></i> All clear</span>';
   return html + "</div></div>";
 }

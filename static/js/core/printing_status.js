@@ -12,9 +12,15 @@
 export const AGENT_GONE_SECONDS = 120;   // the agent asks every 2 s; two minutes of silence is not a blip
 export const STUCK_SECONDS = 120;        // a job normally prints within seconds
 
+/* How long, the way a person says it: minutes under an hour, hours under two
+   days, then days. It said only minutes, and the demo's chip read "Print app
+   not seen for 14415 min" (2 Dec 2026). */
 function minutes(seconds) {
   const m = Math.max(1, Math.round(seconds / 60));
-  return m === 1 ? "1 min" : m + " min";
+  if (m < 60) return m === 1 ? "1 min" : m + " min";
+  const h = Math.floor(m / 60);
+  if (h < 48) return h + " h";
+  return Math.floor(h / 24) + " days";
 }
 
 /*

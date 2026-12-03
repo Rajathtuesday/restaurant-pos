@@ -5,12 +5,13 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 import json
 
 from core.decorators import tenant_required, role_required, feature_required
 from orders.models import Order, OrderEvent, Table
+from orders.services.table_names import TableNameTaken, check_name, clean_name
 from orders.services.table_order import by_name
 from tablemerge.models import TableMerge
 
@@ -343,21 +344,34 @@ def manage_table_view(request):
         outlet = request.user.outlet
         
         if action == "create":
-            name = data.get("name")
+            name = clean_name(data.get("name"))
             if not name:
                 return JsonResponse({"error": "Table name is required"}, status=400)
             section = data.get("section", "Main Hall")
-            Table.objects.create(name=name, section=section, tenant=tenant, outlet=outlet)
+            try:
+                with transaction.atomic():
+                    Table.objects.create(name=check_name(outlet, name), section=section, tenant=tenant, outlet=outlet)
+            except TableNameTaken as e:
+                return JsonResponse({"error": str(e)}, status=409)
+            except IntegrityError:          # the same name, added on another screen this instant
+                return JsonResponse({"error": f"There is already a table called {name}."}, status=409)
             return JsonResponse({"success": True})
-            
+
         table = Table.objects.get(id=table_id, tenant=tenant, outlet=outlet)
-        
+
         if action == "edit":
-            name = data.get("name")
+            name = clean_name(data.get("name"))
             section = data.get("section")
-            if name: table.name = name
-            if section: table.section = section
-            table.save()
+            try:
+                if name:
+                    table.name = check_name(outlet, name, exclude_id=table.id)
+                if section: table.section = section
+                with transaction.atomic():
+                    table.save()
+            except TableNameTaken as e:
+                return JsonResponse({"error": str(e)}, status=409)
+            except IntegrityError:
+                return JsonResponse({"error": f"There is already a table called {name}."}, status=409)
             return JsonResponse({"success": True})
 
         # Any other action falls through here. Without this explicit return the

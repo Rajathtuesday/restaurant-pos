@@ -16,6 +16,7 @@ from notifications.models import Notification
 from kitchen.models import KitchenMessage
 from orders.services.cart_limits import QuantityError
 from waiter.models import WaiterCall
+from orders.services.demo_seed import DEMO_TENANT_SLUG
 from printing.services.status import printing_state
 
 @login_required
@@ -98,8 +99,10 @@ def notification_api(request):
             {"id": n.id, "message": n.message} for n in unread_system
         ],
         # The printer chip on billing, tables and the token counter
-        # (static/js/core/printing_status.js turns this into words).
-        "printing": printing_state(outlet),
+        # (static/js/core/printing_status.js turns this into words). None,
+        # so no chip, on the public demo: it never has a print app, and a red
+        # "Print app not seen for 10 days" read as a broken system (2 Dec 2026).
+        "printing": None if getattr(tenant, "slug", None) == DEMO_TENANT_SLUG else printing_state(outlet),
     })
 
 from orders.models import Table, Order, OrderItem, Payment
