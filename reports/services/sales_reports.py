@@ -1,7 +1,6 @@
 # reports/services/sales_reports.py
 
 import logging
-import zoneinfo
 from datetime import timedelta
 
 from django.utils import timezone
@@ -146,15 +145,13 @@ def hourly_sales(tenant, outlet=None, start_date=None, end_date=None):
             })
         return result
     else:
-        # ExtractHour on a UTC DateTimeField extracts UTC hours.
-        # We use the tenant's configured timezone to convert to local time first.
-        try:
-            tz = zoneinfo.ZoneInfo(tenant.timezone or "UTC")
-        except zoneinfo.ZoneInfoNotFoundError:
-            logger.warning("Unknown timezone %s for tenant %s, falling back to UTC", tenant.timezone, tenant.id)
-            tz = zoneinfo.ZoneInfo("UTC")
-
-        payments = payments.annotate(hour=ExtractHour("paid_at", tzinfo=tz))
+        # One clock for the whole report: the business day above, the bill,
+        # Order History and the exports all read time in the server's zone
+        # (settings.TIME_ZONE), and ExtractHour with no tzinfo uses that same
+        # zone. It used to read Tenant.timezone instead, which every
+        # restaurant has at its default "UTC" (nothing sets it), so a bill
+        # paid at 11:27 was drawn at 05:00 (2 Dec 2026).
+        payments = payments.annotate(hour=ExtractHour("paid_at"))
         data = payments.values("hour").annotate(total=Sum("amount"))
 
         hours = {h: 0 for h in range(24)}
