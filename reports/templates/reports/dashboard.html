@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load money %}
 {% load static %}
 {% block title %}Reports | {{ request.user.tenant.name }}{% endblock %}
 
@@ -60,9 +61,9 @@
         <span class="metric-label">
           {% if gst_inclusive %}Revenue (incl. GST){% else %}Net Sales Revenue{% endif %}
         </span>
-        <p class="metric-value">₹{{ sales.total_sales|floatformat:0 }}</p>
+        <p class="metric-value">{{ sales.total_sales|rupees }}</p>
         {% if gst_inclusive %}
-        <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">GST inside: ₹{{ sales.gst_total|floatformat:0 }}</div>
+        <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;">GST inside: {{ sales.gst_total|rupees }}</div>
         {% endif %}
       </div>
     </div>
@@ -76,13 +77,17 @@
     <div class="col-12 col-md-6 col-xl-3">
       <div class="card-elegant metric-group">
         <span class="metric-label">Average Order Value</span>
-        <p class="metric-value">₹{{ sales.avg_order_value|floatformat:0 }}</p>
+        <p class="metric-value">{{ sales.avg_order_value|rupees:"whole" }}</p>
       </div>
     </div>
     <div class="col-12 col-md-6 col-xl-3">
       <div class="card-elegant metric-group">
         <span class="metric-label">Payment Methods</span>
-        <p class="metric-value">{{ sales.payments|length }}</p>
+        {# The money by method, not how many methods (2 Dec 2026). #}
+        <div class="metric-split">
+          {% for p in sales.payments %}<div class="metric-split-row"><span>{{ p.method|payment_method }}</span><b>{{ p.total|rupees }}</b></div>
+          {% empty %}<p class="metric-value">{{ 0|rupees }}</p>{% endfor %}
+        </div>
       </div>
     </div>
     {% endif %}
@@ -96,7 +101,7 @@
         This Period vs Previous
       </h5>
       <span style="font-size:0.7rem;color:var(--text-muted);letter-spacing:1px;">
-        PREV: {{ comparison.prev_start }} – {{ comparison.prev_end }}
+        PREV: {{ comparison.prev_start }}{% if comparison.prev_start != comparison.prev_end %} to {{ comparison.prev_end }}{% endif %}{% if comparison.cut_at %}, until {{ comparison.cut_at|time:'H:i' }}{% endif %}
       </span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;">
@@ -108,8 +113,8 @@
       <!-- Revenue -->
       <div style="border:1px solid var(--border-color);padding:1rem;text-align:center;">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);margin-bottom:0.4rem;">Revenue</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.5rem;">₹{{ c.revenue|floatformat:0 }}</div>
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs ₹{{ p.revenue|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.5rem;">{{ c.revenue|rupees }}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs {{ p.revenue|rupees }}</div>
         {% if d.revenue is not None %}
           {% if d.revenue >= 0 %}
             <span style="color:var(--success-text);font-size:0.78rem;font-weight:700;">↑ {{ d.revenue }}%</span>
@@ -136,8 +141,8 @@
       <!-- Avg Order Value -->
       <div style="border:1px solid var(--border-color);padding:1rem;text-align:center;">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);margin-bottom:0.4rem;">Avg Order</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.5rem;">₹{{ c.avg_order|floatformat:0 }}</div>
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs ₹{{ p.avg_order|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.5rem;">{{ c.avg_order|rupees:"whole" }}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs {{ p.avg_order|rupees:"whole" }}</div>
         {% if d.avg_order is not None %}
           {% if d.avg_order >= 0 %}
             <span style="color:var(--success-text);font-size:0.78rem;font-weight:700;">↑ {{ d.avg_order }}%</span>
@@ -151,9 +156,9 @@
       <div style="border:1px solid var(--border-color);padding:1rem;text-align:center;">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);margin-bottom:0.4rem;">Discounts Given</div>
         <div style="font-family:'DM Serif Display',serif;font-size:1.5rem;color:{% if c.discounts > p.discounts %}#ef4444{% else %}#10b981{% endif %};">
-          ₹{{ c.discounts|floatformat:0 }}
+          {{ c.discounts|rupees }}
         </div>
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs ₹{{ p.discounts|floatformat:0 }}</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.3rem;">vs {{ p.discounts|rupees }}</div>
         {% if d.discounts is not None %}
           {% if d.discounts <= 0 %}
             <span style="color:var(--success-text);font-size:0.78rem;font-weight:700;">↓ {{ d.discounts|slice:"1:" }}% better</span>
@@ -178,7 +183,7 @@
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">
           {% if gst_inclusive %}Revenue (incl. GST){% else %}Gross Revenue{% endif %}
         </div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;">₹{{ pl.gross_revenue|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;">{{ pl.gross_revenue|rupees }}</div>
         {% if gst_inclusive %}<div style="font-size:0.65rem;color:var(--text-muted);">GST inside the price</div>{% endif %}
       </div>
 
@@ -186,7 +191,7 @@
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">
           {% if gst_inclusive %}GST (back-calculated){% else %}GST Collected{% endif %}
         </div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--text-muted);">₹{{ pl.gst_collected|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--text-muted);">{{ pl.gst_collected|rupees }}</div>
         <div style="font-size:0.65rem;color:var(--text-muted);">
           {% if gst_inclusive %}embedded in your prices{% else %}not your income{% endif %}
         </div>
@@ -196,24 +201,24 @@
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">
           {% if gst_inclusive %}Your Income (excl. GST){% else %}Net Revenue (excl. GST){% endif %}
         </div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:#3b82f6;">₹{{ pl.net_revenue|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:#3b82f6;">{{ pl.net_revenue|rupees }}</div>
         {% if gst_inclusive %}<div style="font-size:0.65rem;color:var(--text-muted);">= Revenue − back-calc GST</div>{% endif %}
       </div>
 
       <div style="padding:0.75rem;border-left:3px solid var(--border-color);">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Discounts Given</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--warning-text);">₹{{ pl.discounts|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--warning-text);">{{ pl.discounts|rupees }}</div>
       </div>
 
       {% if pl.cogs > 0 %}
       <div style="padding:0.75rem;border-left:3px solid var(--border-color);">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Cost of Goods Sold</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:#ef4444;">₹{{ pl.cogs|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:#ef4444;">{{ pl.cogs|rupees }}</div>
       </div>
 
       <div style="padding:0.75rem;border-left:3px solid #10b981;">
         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Gross Profit</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--success-text);">₹{{ pl.gross_profit|floatformat:0 }}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--success-text);">{{ pl.gross_profit|rupees }}</div>
       </div>
 
       <div style="padding:0.75rem;border-left:3px solid #10b981;background:rgba(16,185,129,0.05);">
@@ -244,11 +249,11 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.75rem;">
         <div style="padding:0.75rem;border-left:3px solid #f97316;">
           <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Operating Expenses</div>
-          <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--warning-text);">₹{{ net_pl.operating_expenses|floatformat:0 }}</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--warning-text);">{{ net_pl.operating_expenses|rupees }}</div>
         </div>
         <div style="padding:0.75rem;border-left:3px solid {% if net_pl.net_profit >= 0 %}#10b981{% else %}#ef4444{% endif %};background:{% if net_pl.net_profit >= 0 %}rgba(16,185,129,0.05){% else %}rgba(239,68,68,0.05){% endif %};">
           <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Net Profit</div>
-          <div style="font-family:'DM Serif Display',serif;font-size:1.6rem;font-weight:700;color:{% if net_pl.net_profit >= 0 %}#10b981{% else %}#ef4444{% endif %};">₹{{ net_pl.net_profit|floatformat:0 }}</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:1.6rem;font-weight:700;color:{% if net_pl.net_profit >= 0 %}#10b981{% else %}#ef4444{% endif %};">{{ net_pl.net_profit|rupees }}</div>
         </div>
         <div style="padding:0.75rem;border-left:3px solid var(--border-color);">
           <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);">Net Margin</div>
@@ -257,7 +262,7 @@
       </div>
       {% if net_pl.expense_breakdown %}
       <div style="font-size:0.72rem;color:var(--text-muted);margin-top:0.75rem;">
-        {% for row in net_pl.expense_breakdown %}<span style="margin-right:1rem;">{{ row.category|capfirst }}: ₹{{ row.total|floatformat:0 }}</span>{% endfor %}
+        {% for row in net_pl.expense_breakdown %}<span style="margin-right:1rem;">{{ row.category|capfirst }}: {{ row.total|rupees }}</span>{% endfor %}
       </div>
       {% endif %}
       <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.75rem;">
@@ -318,7 +323,7 @@
           <thead><tr><th>Classification</th><th class="text-end">Revenue</th></tr></thead>
           <tbody>
             {% for c in categories %}
-            <tr><td>{{ c.menu_item__category__name }}</td><td class="text-end text-value">₹{{ c.revenue|floatformat:0 }}</td></tr>
+            <tr><td>{{ c.menu_item__category__name }}</td><td class="text-end text-value">{{ c.revenue|rupees }}</td></tr>
             {% empty %}
             <tr><td colspan="2" class="text-center py-4" style="color:var(--text-muted)">No data available</td></tr>
             {% endfor %}

@@ -74,3 +74,9 @@
 @media (max-width: 480px) {
   .metric-value { font-size: 1.6rem; }
 }
+
+/* The Payment Methods card: the money by method, one line each. */
+.metric-split { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.6rem; }
+.metric-split-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.95rem; }
+.metric-split-row span { color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-size: 0.75rem; }
+.metric-split-row b { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 1.15rem; }

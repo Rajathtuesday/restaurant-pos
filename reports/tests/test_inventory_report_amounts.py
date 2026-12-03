@@ -79,7 +79,10 @@ class InventoryReportAmountsTest(TestCase):
         self.assertEqual(resp.context["total_wastage_cost"], Decimal("45.000"))
         self.assertEqual(len(resp.context["usage"]), 2)    # the "Items Consumed" card
         self.assertNotContains(resp, "₹-")
-        self.assertContains(resp, "₹330.00")
+        # Money the one Rasova way since 2 Dec 2026: no ".00" without paise
+        # (reports/tests/test_rupees_on_reports.py).
+        self.assertContains(resp, "₹330")
+        self.assertNotContains(resp, "₹330.00")
 
     def test_ledger_keeps_its_signs(self):
         client = Client()

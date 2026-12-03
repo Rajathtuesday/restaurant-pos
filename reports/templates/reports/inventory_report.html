@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load money %}
 {% load static %}
 {% block title %}Inventory Reports | {{ request.user.tenant.name }}{% endblock %}
 
@@ -26,12 +27,12 @@
     </div>
     <div class="stat-card">
       <div class="stat-label">Consumption Cost</div>
-      <div class="stat-value mono">₹{{ total_cost|floatformat:2 }}</div>
+      <div class="stat-value mono">{{ total_cost|rupees }}</div>
       <div class="stat-unit">at cost price</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Wastage Cost</div>
-      <div class="stat-value mono text-danger">₹{{ total_wastage_cost|floatformat:2 }}</div>
+      <div class="stat-value mono text-danger">{{ total_wastage_cost|rupees }}</div>
       <div class="stat-unit">{{ wastage|length }} ingredient{{ wastage|length|pluralize }}{% if wastage_source == "cancelled" %}, cancelled dishes{% elif wastage_source == "manual" %}, logged by hand{% endif %}</div>
     </div>
     <div class="stat-card">
@@ -144,7 +145,7 @@
               <td>{{ row.item__name }}</td>
               <td class="text-end mono text-danger">{{ row.total_qty|floatformat:3 }}</td>
               <td class="text-end" style="color:var(--text-muted);">{{ row.item__unit }}</td>
-              <td class="text-end mono">₹{{ row.total_cost|floatformat:2 }}</td>
+              <td class="text-end mono">{{ row.total_cost|rupees }}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -176,7 +177,7 @@
               <td>{{ row.quantity }} × {{ row.dish }}</td>
               <td style="color:var(--text-muted);">{{ row.reason|default:"No reason given" }}</td>
               <td>{{ row.staff }}</td>
-              <td class="text-end mono text-danger">₹{{ row.cost|floatformat:2 }}</td>
+              <td class="text-end mono text-danger">{{ row.cost|rupees }}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -203,15 +204,15 @@
             <tr>
               <td>{{ row.item__name }}</td>
               <td class="text-end mono">{{ row.total_qty|floatformat:3 }} <span style="font-size:0.75rem;color:var(--text-muted);">{{ row.item__unit }}</span></td>
-              <td class="text-end mono">₹{{ row.item__cost_price|floatformat:2 }}</td>
-              <td class="text-end mono text-gold">₹{{ row.total_cost|floatformat:2 }}</td>
+              <td class="text-end mono">{{ row.item__cost_price|rupees }}</td>
+              <td class="text-end mono text-gold">{{ row.total_cost|rupees }}</td>
             </tr>
             {% endfor %}
           </tbody>
           <tfoot>
             <tr style="border-top:2px solid var(--border-color);">
               <td colspan="3" style="text-align:right; padding:0.7rem 0.8rem; font-weight:600; color:var(--text-muted); font-size:0.8rem; text-transform:uppercase;">Total Consumption Cost</td>
-              <td class="text-end mono text-gold" style="font-weight:700; font-size:1rem; padding:0.7rem 0.8rem;">₹{{ total_cost|floatformat:2 }}</td>
+              <td class="text-end mono text-gold" style="font-weight:700; font-size:1rem; padding:0.7rem 0.8rem;">{{ total_cost|rupees }}</td>
             </tr>
           </tfoot>
         </table>

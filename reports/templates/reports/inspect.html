@@ -1,3 +1,4 @@
+{% load money %}
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
@@ -50,27 +51,27 @@
     <div class="col-6 col-md-3">
       <div class="summary-card">
         <div class="label">Gross Revenue</div>
-        <div class="value gold">₹{{ gross|floatformat:2 }}</div>
+        <div class="value gold">{{ gross|rupees }}</div>
       </div>
     </div>
     {% if not is_composition %}
     <div class="col-6 col-md-3">
       <div class="summary-card">
         <div class="label">GST Collected</div>
-        <div class="value">₹{{ gst|floatformat:2 }}</div>
+        <div class="value">{{ gst|rupees }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
       <div class="summary-card">
         <div class="label">Net Revenue (excl. GST)</div>
-        <div class="value">₹{{ net|floatformat:2 }}</div>
+        <div class="value">{{ net|rupees }}</div>
       </div>
     </div>
     {% else %}
     <div class="col-6 col-md-3">
       <div class="summary-card">
         <div class="label">Discounts Given</div>
-        <div class="value">₹{{ discounts|floatformat:2 }}</div>
+        <div class="value">{{ discounts|rupees }}</div>
       </div>
     </div>
     <div class="col-6 col-md-3">
@@ -100,13 +101,13 @@
         <tr>
           <td>{{ p.method|title }}</td>
           <td class="text-end">{{ p.count }}</td>
-          <td class="text-end mono">₹{{ p.total|floatformat:2 }}</td>
+          <td class="text-end mono">{{ p.total|rupees }}</td>
         </tr>
         {% endfor %}
         <tr class="total-row">
           <td>Total</td>
           <td class="text-end">{{ order_count }}</td>
-          <td class="text-end mono">₹{{ gross|floatformat:2 }}</td>
+          <td class="text-end mono">{{ gross|rupees }}</td>
         </tr>
       </tbody>
     </table></div>
@@ -134,18 +135,18 @@
         {% for row in gst_by_rate %}
         <tr>
           <td>{{ row.rate }}%</td>
-          <td class="text-end mono">₹{{ row.taxable|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ row.cgst|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ row.sgst|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ row.gst|floatformat:2 }}</td>
+          <td class="text-end mono">{{ row.taxable|rupees }}</td>
+          <td class="text-end mono">{{ row.cgst|rupees }}</td>
+          <td class="text-end mono">{{ row.sgst|rupees }}</td>
+          <td class="text-end mono">{{ row.gst|rupees }}</td>
         </tr>
         {% endfor %}
         <tr class="total-row">
           <td>Total</td>
-          <td class="text-end mono">₹{{ gst_totals.taxable|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ gst_totals.cgst|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ gst_totals.sgst|floatformat:2 }}</td>
-          <td class="text-end mono">₹{{ gst_totals.gst|floatformat:2 }}</td>
+          <td class="text-end mono">{{ gst_totals.taxable|rupees }}</td>
+          <td class="text-end mono">{{ gst_totals.cgst|rupees }}</td>
+          <td class="text-end mono">{{ gst_totals.sgst|rupees }}</td>
+          <td class="text-end mono">{{ gst_totals.gst|rupees }}</td>
         </tr>
       </tbody>
     </table></div>
@@ -206,13 +207,13 @@
             {% elif order.token %}Token {{ order.token.number }}
             {% else %}-{% endif %}
           </td>
-          <td class="text-end mono">₹{{ order.grand_total|floatformat:2 }}</td>
+          <td class="text-end mono">{{ order.grand_total|rupees }}</td>
           <td class="text-end no-print"><span class="status-paid">{{ order.status }}</span></td>
         </tr>
         {% endfor %}
         <tr class="total-row">
           <td colspan="3">Total ({{ order_count }} orders)</td>
-          <td class="text-end mono">₹{{ gross|floatformat:2 }}</td>
+          <td class="text-end mono">{{ gross|rupees }}</td>
           <td class="no-print"></td>
         </tr>
       </tbody>

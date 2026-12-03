@@ -7,6 +7,39 @@ the source of truth.
 
 ---
 
+## 2026-12-03: What two outside reviews and the live check found, fixed
+
+Two outside reviews of the public demo and the 2 Dec live check, checked one claim at a time (plan: `md_files/rasova_review_fix_plan_2026-12-02.md`). His decisions: Clear asks first (D2), the database refuses duplicate table names (D3), no print chip on the demo (D4), same-time comparison (D5), and Bump as a choice per outlet (D1, the freeze lifted for it on 3 Dec).
+
+### Fixed
+- **The order screen fits a laptop** (`static/css/billing.css`). On a 1080p screen Bill and Clear sat below the window: the workspace was the window minus a guessed 65 px header (the real one is about 101 px). The page is now one window high; the dish list scrolls inside the cart, whose total, Dispatch, Bill and Clear are always on screen.
+- **Clear asks before it empties an order** (`static/js/billing/clear.js`): "Clear this order? All 3 dishes come off this order." An empty cart clears without asking. Clear looks quieter than Bill.
+- **What BUMP does is the outlet's choice** (Setup > Outlet, What BUMP Does; `Outlet.bump_readies`, tenants migration 0045). On a ticket nobody had started, Bump answered "bumped: 0", the dish stayed at Start Prep and nobody was told. "Only dishes already started", the default for every outlet: Bump readies the dishes being made, shows only when one is (and says "BUMP: Ready 1 Started" when others wait), and a ticket with nothing started is refused in words. "Every dish": one Bump readies the whole ticket, a dish not started passing through Start Prep in the same step (`kitchen_service.bump_item_ready`). The kitchen screen learns a change with its next poll, no reload.
+- **The public demo's reset puts the floor back** (`orders/services/demo_seed.py`): it ends table joins, removes waiter calls, reservations and every table a visitor added or renamed, and sets T1 to T8 free. Before, the reviewers saw strangers' tables ("13" beside "Table 13", two "t10"). The seeded orders get a real kitchen ticket (the Kitchen screen was empty while the floor said "1 in kitchen"), the banner says "Try billing T4" (there is no "Table 4"), the history keeps lunch and dinner in India time, and today's bills are spread over hours already gone instead of piling up at the moment of each reset.
+- **Each table name once per outlet, ignoring case** (`orders/services/table_names.py`, migration 0076). The floor's Tables sheet, Setup's rename and "add N tables" (which now numbers on from the highest) and onboarding all say "There is already a table called t10."; the database holds the same rule; existing duplicates become "t10 (2)".
+- **The floor's numbers add up**: linked and cleaning tables are named on the strip ("2 linked"), so free + active + linked + cleaning is the total.
+- **The print chip speaks like a person** ("10 days", not "14415 min") and is not shown on the public demo, which never has a print app.
+- **The gold circle on a busy table is explained** on the legend ("Who took the order"); the demo owner has a name, so it reads "DO". The legend's circle uses 12 px text, Rasova's floor on service screens.
+- **Reports write money the one Rasova way** (`{{ amount|rupees }}`, `reports/templatetags/money.py`): Indian grouping, as the dashboard and history already did (Rs 1,00,000, not 100000); averages in whole rupees like the dashboard's.
+- **The Payment Methods card shows the money by method** (Cash, UPI, Card in rupees), not how many methods were used.
+- **"This period vs previous" compares like with like**: while the period is still running, today up to now is set against yesterday up to the same time ("until 18:00" on the card); at 6 pm a half day was set against a whole one. A week or month still running names the days really compared (on Wednesday: last Monday to last Wednesday, not the whole of last week).
+
+### Tests
+- New, each failing on the old code: `orders/tests/test_billing_fits_the_window.py` (browser, 3 window sizes, Clear asks), `static/js/tests/billing_clear.test.mjs`, `kitchen/test_kitchen_steps.py` `BumpReadiesOnlyStartedTest` and `BumpMeansAllReadyTest`, a browser test for each choice, the choice on Setup (`setup/tests/test_setup.py` `OutletSettingsBumpTest`), Bump's button in `static/js/tests/kitchen.test.mjs`, `orders/tests/test_demo_reset_floor.py` (10), `orders/tests/test_table_names.py` (12, the migration run on real duplicates), floor numbers in `static/js/tests/tables.test.mjs`, print wording in `printing_status.test.mjs`, `reports/tests/test_rupees_on_reports.py`, `reports/tests/test_comparison_same_time.py`.
+- Changed on purpose: the old Bump-warning test (runs where Bump readies every dish), Bump's answer now also says how many dishes were not started, the inventory report's "Rs 330.00" (now "Rs 330"), and `reports/tests/golden/reports_v1.json` (only `"cut_at": null` added, four lines, read).
+- Checked, not a fault: the setup chip over the last dashboard tile has room under it at the end of the page since 27 Nov (`core/tests/test_setup_checklist_room_browser.py`).
+- Also: `md_files/demo_tutorial_2026-12-03.html`, a tutorial on the demo, its seed, reset and screens.
+
+## 2026-12-02: The hourly sales chart keeps the restaurant's clock
+
+On tuesdays.rasova.net the Reports chart drew a bill paid at 08:40 at 03:00 and one paid at 11:27 at 05:00: five and a half hours early.
+
+### Fixed
+- **One clock for the whole report** (`reports/services/sales_reports.py`: `hourly_sales`). The chart read the hour in `Tenant.timezone`, which every restaurant has at its default "UTC" because nothing sets it, while the business day it covers, the bill, Order History and the exports all read time in the server's zone (India). It now reads the same zone as everything else.
+
+### Tests
+- `reports/tests/test_hourly_chart_clock.py` (3, all fail on the old code): bills at 08:40, 11:27 and 23:10 are drawn at 08, 11 and 23, agree with the bill's own time and the day's total, and stay there whatever the field says.
+
 ## 2026-12-01: A table split off a busy table says Seated, and every screen names a table once
 
 His recording on tuesdays.rasova.net: two tables were combined and split again while the main table's order was open. The table that had been joined stayed "Ordering" with no order of its own, and its sheet's "Show Running Order" opened /order/null/, a 404. After the main table's bill was paid it stayed taken. The same recording showed the waiter's screen saying "Table Table 2", and the floor saying "0 Total Tables" while it loaded.

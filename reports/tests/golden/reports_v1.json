@@ -559,6 +559,7 @@
     "revenue": 88134.0,
     "subtotal": 82718.06
    },
+   "cut_at": null,
    "deltas": {
     "avg_order": -25.5,
     "discounts": 574.4,
@@ -1852,6 +1853,7 @@
     "revenue": 23527.0,
     "subtotal": 23824.81
    },
+   "cut_at": null,
    "deltas": {
     "avg_order": -11.7,
     "discounts": 60.9,
@@ -3282,6 +3284,7 @@
     "revenue": 35946.0,
     "subtotal": 32909.77
    },
+   "cut_at": null,
    "deltas": {
     "avg_order": 16.5,
     "discounts": 847.4,
@@ -4712,6 +4715,7 @@
     "revenue": 28661.0,
     "subtotal": 25983.48
    },
+   "cut_at": null,
    "deltas": {
     "avg_order": -54.5,
     "discounts": 14072.2,
