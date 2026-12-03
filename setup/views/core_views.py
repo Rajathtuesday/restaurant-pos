@@ -1009,6 +1009,10 @@ def outlet_settings(request):
         if request.POST.get("bill_below_paid") in dict(outlet.BELOW_PAID_CHOICES):
             outlet.bill_below_paid = request.POST["bill_below_paid"]
 
+        # What BUMP on the kitchen display readies (kitchen/views.bump_kot).
+        if request.POST.get("bump_readies") in dict(outlet.BUMP_CHOICES):
+            outlet.bump_readies = request.POST["bump_readies"]
+
         # Liquor hours (only on the form when the outlet sells liquor).
         if "liquor_from" in request.POST:
             from datetime import time as _time

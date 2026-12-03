@@ -469,6 +469,21 @@ class Outlet(models.Model):
         help_text="What happens when a change would make a bill less than the money already paid on it.",
     )
 
+    # What BUMP on the kitchen display marks ready (kitchen/views.bump_kot).
+    # Some kitchens want every dish to pass through Start Prep, so a Bump
+    # never readies a dish nobody started; others want one tap to clear a
+    # ticket. The owner lifted the freeze for this choice on 3 Dec 2026.
+    BUMP_STARTED = "started"
+    BUMP_ALL = "all"
+    BUMP_CHOICES = (
+        (BUMP_STARTED, "Only dishes already started (Start Prep, then Ready)"),
+        (BUMP_ALL, "Every dish on the ticket, started or not"),
+    )
+    bump_readies = models.CharField(
+        max_length=10, choices=BUMP_CHOICES, default=BUMP_STARTED,
+        help_text="What BUMP on the kitchen display marks ready.",
+    )
+
     # Liquor may be sold only in the licence's hours (a Karnataka CL-9 bar:
     # 10 am to 1 am). A liquor line added outside them is refused
     # (orders/services/order_service.add_items_to_order); food still sells,

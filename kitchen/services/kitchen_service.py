@@ -271,6 +271,22 @@ def set_item_ready(user, item_id):
 
 
 @transaction.atomic
+def bump_item_ready(user, item_id):
+    """BUMP at an outlet whose Bump readies every dish (Outlet.bump_readies
+    "all"), for one dish: ready whether or not anyone tapped Start Prep (a
+    dish still "sent" passes through "preparing" in the same step). True
+    when it moved, False when it was already ready or served.
+
+    Why (2 Dec 2026): a Bump on a fresh ticket answered "bumped": 0: the
+    dish stayed at Start Prep and the waiter was never told. An outlet that
+    keeps Start Prep first ("started") readies only the dishes being made
+    (kitchen/views.bump_kot). The single Ready tap keeps its rule either
+    way: Start Prep first."""
+    set_item_preparing(user, item_id)       # False, and nothing written, when it is already past "sent"
+    return set_item_ready(user, item_id)
+
+
+@transaction.atomic
 def set_item_served(user, item_id):
     """
     Marks an item as 'served' and dynamically updates the table state.

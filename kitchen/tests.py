@@ -152,9 +152,14 @@ class KitchenStateActionsPermissionTest(_Base):
     def test_bump_kot_logs_a_warning_for_items_it_cannot_bump(self):
         # bump_kot silently absorbed per-item failures with zero trace of
         # which item failed or why - only the lower "bumped" count hinted
-        # something went wrong. A "sent" item can't skip straight to
-        # "ready" (set_item_ready requires "preparing"), so mixing a sent
-        # item into an otherwise-preparing KOT is a realistic trigger.
+        # something went wrong. Where Bump readies every dish (Setup >
+        # Outlet, 2 Dec 2026) a dish nobody started is no such failure, so
+        # the failure here is a real one: the step for the second dish raises.
+        from unittest import mock
+
+        from kitchen.services import kitchen_service
+        self.outlet.bump_readies = "all"
+        self.outlet.save(update_fields=["bump_readies"])
         self.order_item.status = "preparing"
         self.order_item.save(update_fields=["status"])
 
@@ -165,13 +170,21 @@ class KitchenStateActionsPermissionTest(_Base):
         second_item.kot = self.order_item.kot
         second_item.save(update_fields=["kot"])
 
-        with self.assertLogs("pos.orders", level="WARNING") as cm:
+        real = kitchen_service.bump_item_ready
+
+        def fails_for_the_second(user, item_id):
+            if item_id == second_item.id:
+                raise kitchen_service.KitchenStateError("the printer jammed the ticket")
+            return real(user, item_id)
+
+        with mock.patch("kitchen.services.kitchen_service.bump_item_ready", side_effect=fails_for_the_second), \
+                self.assertLogs("pos.orders", level="WARNING") as cm:
             resp = self._login(self.chef).post(
                 reverse("bump-kot", args=[self.order_item.kot_id])
             )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["bumped"], 1)  # only the preparing item
-        self.assertTrue(any("bump_kot" in msg for msg in cm.output))
+        self.assertEqual(resp.json()["bumped"], 1)  # only the item whose step worked
+        self.assertTrue(any("bump_kot" in msg and str(second_item.id) in msg for msg in cm.output))
 
 
 class KitchenDataVisibleAfterPaymentTest(_Base):

@@ -51,10 +51,27 @@ function itemRow(item, kot = {}) {
   </div>`;
 }
 
-function card(kot, now) {
+/* The ticket's BUMP button, by what BUMP readies at this outlet
+   (Outlet.bump_readies, kitchen/views.bump_kot). "all": every dish, so
+   it shows until the ticket is done. "started": only the dishes being
+   made, so it shows only when one is, and says how many when some are
+   not started yet. Nothing to bump: no button, never one that does
+   nothing (2 Dec 2026). */
+export function bumpButton(kot, bump = "started") {
+  if (allDone(kot)) return "";
+  const open = kot.items.filter((i) => i.status === "sent" || i.status === "preparing").length;
+  const started = kot.items.filter((i) => i.status === "preparing").length;
+  let words = "BUMP: All Ready";
+  if (bump !== "all") {
+    if (!started) return "";
+    if (started < open) words = `BUMP: Ready ${started} Started`;
+  }
+  return `<button type="button" class="btn-bump" data-action="kot.bump" data-id="${Number(kot.id)}"><i class="bi bi-check2-all"></i>${words}</button>`;
+}
+
+function card(kot, now, mode) {
   const minutes = minutesSince(kot.created_at, now);
-  const bump = allDone(kot) ? "" :
-    `<button type="button" class="btn-bump" data-action="kot.bump" data-id="${Number(kot.id)}"><i class="bi bi-check2-all"></i>BUMP: All Ready</button>`;
+  const bump = bumpButton(kot, mode);
   return `<div class="col-12 col-md-6 col-xl-4 col-xxl-3">
     <div class="order-card ${colorClass(minutes)}" data-kot="${Number(kot.id)}">
       <div class="order-header">
@@ -87,8 +104,9 @@ export function failedHtml(message) {
   </div>`;
 }
 
-/* The whole board: the tickets, or "All Caught Up" when there are none. */
-export function boardHtml(kots, now = Date.now()) {
+/* The whole board: the tickets, or "All Caught Up" when there are none.
+   `bump` is what BUMP readies at this outlet: "started" or "all". */
+export function boardHtml(kots, now = Date.now(), bump = "started") {
   if (!kots.length) return emptyHtml();
-  return kots.map((kot) => card(kot, now)).join("");
+  return kots.map((kot) => card(kot, now, bump)).join("");
 }

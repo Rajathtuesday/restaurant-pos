@@ -20,6 +20,7 @@ import { csrfToken } from "../core/csrf.js";
 import { delegate, onReady } from "../core/dom.js";
 import { pageData } from "../core/page_data.js";
 import { createCart } from "./cart.js";
+import { clearCart } from "./clear.js";
 import { createCounter } from "./counter.js";
 import { createDispatch } from "./dispatch.js";
 import { createMenu } from "./menu.js";
@@ -190,7 +191,7 @@ delegate(document.body, {
   },
   "cart.inc": (el) => cart.inc(Number(el.dataset.index)),
   "cart.dec": (el) => cart.dec(Number(el.dataset.index)),
-  "cart.clear": () => cart.clear(),
+  "cart.clear": () => clearCart(cart, ui),
   "tab": (el) => screen.switchTab(el.dataset.tab),
   "mobile.open": () => screen.openMobileCart(),
   "mobile.close": () => screen.closeMobileCart(),

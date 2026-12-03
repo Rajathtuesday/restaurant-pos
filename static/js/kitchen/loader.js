@@ -16,9 +16,10 @@ export function createKitchenLoader({ fetchFn, url, onKots, onFailure, ...feedOp
     address: () => url + (station ? "?station=" + encodeURIComponent(station) : ""),
     read: (d) => {
       if (!d || !Array.isArray(d.kots)) throw new Error((d && d.error) || "Invalid data from server.");
-      return d.kots;
+      return { kots: d.kots, bump: d.bump };
     },
-    onData: onKots,
+    /* The tickets, and what BUMP readies at this outlet (Setup > Outlet). */
+    onData: (d) => onKots(d.kots, d.bump),
     onFailure,
   });
 

@@ -92,9 +92,39 @@ class KitchenDisplayTest(BrowserTestCase):
         self.assertEqual(self.status(self.naan), "ready")
         self.assertEqual(self.status(self.soda), "sent")
 
+    def test_where_bump_readies_every_dish_it_readies_a_ticket_nobody_started(self):
+        """What BUMP Does: every dish. BUMP: All Ready on a fresh ticket
+        readies it (2 Dec 2026: it used to answer "bumped": 0 and leave the
+        dish at Start Prep)."""
+        self.outlet.bump_readies = "all"
+        self.outlet.save(update_fields=["bump_readies"])
+        self.run_clean([
+            ("bump", BOARD + 'card("Butter Naan").querySelector(\'[data-action="kot.bump"]\').click();'
+                             ' return await t.until(() => Boolean(row("Butter Naan").querySelector(".badge-done")));'),
+        ])
+        self.assertEqual(self.status(self.naan), "ready")
+        self.assertEqual(self.status(self.soda), "sent", "another ticket is left alone")
+
+    def test_where_bump_readies_only_started_dishes_it_waits_for_start_prep(self):
+        """What BUMP Does: only started (every outlet's default). A fresh
+        ticket offers no Bump, so no tap does nothing; after Start Prep it
+        does, and readies the dish."""
+        seen = self.run_clean([
+            ("fresh", BOARD + 'return card("Butter Naan").querySelector(".btn-bump") === null;'),
+            ("start", BOARD + 'tap("Butter Naan", "item.start");'
+                              ' await t.until(() => Boolean(card("Butter Naan").querySelector(".btn-bump")));'
+                              ' return card("Butter Naan").querySelector(".btn-bump").textContent.trim();'),
+            ("bump", BOARD + 'card("Butter Naan").querySelector(".btn-bump").click();'
+                             ' return await t.until(() => Boolean(row("Butter Naan").querySelector(".badge-done")));'),
+        ])
+        self.assertTrue(seen["fresh"], "a ticket nobody started offers a Bump that would do nothing")
+        self.assertEqual(seen["start"], "BUMP: All Ready")
+        self.assertEqual(self.status(self.naan), "ready")
+        self.assertEqual(self.status(self.soda), "sent")
+
     def test_bump_marks_a_ticket_being_cooked_ready(self):
-        """Bump moves the dishes being cooked to ready (the server leaves a
-        dish nobody has started where it is: kitchen.views.bump_kot)."""
+        """Bump moves a ticket whose dish is being cooked to ready; the other
+        ticket, nobody's business yet, stays where it is."""
         self.run_clean([
             ("start", BOARD + 'tap("Lime Soda", "item.start");'
                               ' return await t.until(() => Boolean(row("Lime Soda").querySelector(\'[data-action="item.ready"]\')));'),

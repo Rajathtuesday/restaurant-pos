@@ -86,7 +86,7 @@ class BumpCountsWhatItMovedTest(_Cooking):
     def test_bump_moves_the_dishes_being_cooked_and_counts_them(self):
         self.at("preparing")
         resp = self.chef_client.post(reverse("bump-kot", args=[self.order_item.kot_id]))
-        self.assertEqual(resp.json(), {"success": True, "bumped": 1})
+        self.assertEqual(resp.json(), {"success": True, "bumped": 1, "not_started": 0})
         self.assertEqual(self.status(), "ready")
 
     def test_a_ready_tap_that_got_there_first_is_not_a_bump_failure(self):
@@ -96,6 +96,101 @@ class BumpCountsWhatItMovedTest(_Cooking):
         with self.assertNoLogs("pos.orders", level="WARNING"):
             moved = set_item_ready(self.chef, self.order_item.id)
         self.assertIs(moved, False)
+
+
+class _Bumping(_Cooking):
+    def second_dish(self, status):
+        from orders.models import OrderItem
+        item = OrderItem.objects.create(order=self.order, menu_item=self.item, quantity=1, price=100,
+                                        gst_percentage=5, total_price=105, status=status, kot=self.order_item.kot)
+        return item
+
+    def bump_answer(self):
+        return self.chef_client.post(reverse("bump-kot", args=[self.order_item.kot_id]))
+
+    def bump(self):
+        return self.bump_answer().json()
+
+
+class BumpMeansAllReadyTest(_Bumping):
+    """At an outlet whose BUMP readies every dish (Setup > Outlet, What BUMP
+    Does: "all"), it readies every dish on the ticket, started or not
+    (2 Dec 2026, decision D1 of md_files/rasova_review_fix_plan_2026-12-02.md).
+
+    Why: on tuesdays.rasova.net a Bump on a ticket nobody had started
+    answered {"success": true, "bumped": 0}: the dish stayed at Start Prep and
+    the waiter was never told. In a rush a cook cooks without tapping Start
+    Prep on every dish; the button says All Ready, and here it is."""
+
+    def setUp(self):
+        super().setUp()
+        self.outlet.bump_readies = "all"
+        self.outlet.save(update_fields=["bump_readies"])
+
+    def test_a_ticket_nobody_started_is_all_ready_and_the_waiter_is_told(self):
+        self.assertEqual(self.bump(), {"success": True, "bumped": 1, "not_started": 0})
+        self.assertEqual(self.status(), "ready")
+        self.assertEqual(list(KitchenMessage.objects.filter(order=self.order).values_list("message", flat=True)),
+                         ["Burger is ready"])
+
+    def test_a_ticket_half_started_is_all_ready(self):
+        cooking = self.second_dish("preparing")
+        self.assertEqual(self.bump(), {"success": True, "bumped": 2, "not_started": 0})
+        cooking.refresh_from_db()
+        self.assertEqual((self.status(), cooking.status), ("ready", "ready"))
+        self.assertEqual(KitchenMessage.objects.filter(order=self.order).count(), 2)
+
+    def test_a_second_bump_moves_nothing_and_says_nothing_again(self):
+        self.bump()
+        self.assertEqual(self.bump(), {"success": True, "bumped": 0, "not_started": 0})
+        self.assertEqual(KitchenMessage.objects.filter(order=self.order).count(), 1)
+
+    def test_bump_leaves_what_is_not_the_kitchens_alone(self):
+        # A guest's QR dish waiting for a yes, or a cancelled one, is not
+        # cooked by a Bump.
+        waiting, cancelled = self.second_dish("review"), self.second_dish("voided")
+        self.assertEqual(self.bump(), {"success": True, "bumped": 1, "not_started": 0})
+        for item, was in ((waiting, "review"), (cancelled, "voided")):
+            item.refresh_from_db()
+            self.assertEqual(item.status, was)
+
+
+class BumpReadiesOnlyStartedTest(_Bumping):
+    """At an outlet that keeps Start Prep first (What BUMP Does: "started",
+    every outlet's default), BUMP readies only the dishes being made. A
+    ticket with nothing started is refused with words: the old answer,
+    {"success": true, "bumped": 0}, told the cook nothing (2 Dec 2026)."""
+
+    def test_every_outlet_starts_with_start_prep_first(self):
+        from tenants.models import Outlet
+        self.assertEqual(self.outlet.bump_readies, "started")
+        self.assertEqual(Outlet._meta.get_field("bump_readies").default, "started")
+
+    def test_a_ticket_nobody_started_is_refused_in_words_and_nothing_moves(self):
+        answer = self.bump_answer()
+        self.assertEqual(answer.status_code, 409)
+        self.assertEqual(answer.json()["error"], "Nothing on this ticket is started yet. Tap Start Prep on a dish first.")
+        self.assertEqual(self.status(), "sent")
+        self.assertFalse(KitchenMessage.objects.filter(order=self.order).exists())
+
+    def test_only_the_dishes_being_made_become_ready(self):
+        cooking = self.second_dish("preparing")
+        self.assertEqual(self.bump(), {"success": True, "bumped": 1, "not_started": 1})
+        cooking.refresh_from_db()
+        self.assertEqual((cooking.status, self.status()), ("ready", "sent"))
+        self.assertEqual(KitchenMessage.objects.filter(order=self.order).count(), 1)
+
+    def test_a_ticket_already_done_is_no_refusal(self):
+        # Another screen got there first: nothing left, nothing to refuse.
+        self.at("ready")
+        self.assertEqual(self.bump(), {"success": True, "bumped": 0, "not_started": 0})
+
+    def test_the_kitchen_screen_is_told_with_every_poll(self):
+        url = reverse("kitchen-data")
+        self.assertEqual(self.chef_client.get(url).json()["bump"], "started")
+        self.outlet.bump_readies = "all"
+        self.outlet.save(update_fields=["bump_readies"])
+        self.assertEqual(self.chef_client.get(url).json()["bump"], "all")
 
 
 class RefusedInKitchenWordsTest(_Cooking):

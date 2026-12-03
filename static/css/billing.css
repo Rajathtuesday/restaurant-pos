@@ -176,6 +176,26 @@
   .mobile-cart-page { display: none !important; }
 }
 
+/* The billing screen is one window high on a laptop or a tablet held wide:
+   the header and any banner above it take what they need, the workspace
+   takes the rest, the cart's dish list scrolls inside it, and the cart's
+   foot (total, Dispatch, Bill, Clear) is always on screen. The workspace
+   used to be the window minus a guessed 65 px header; the header is about
+   101 px (more with a banner), so on a 1080p laptop Bill and Clear sat
+   below the window (2 Dec 2026, orders/tests/test_billing_fits_the_window.py).
+   This file is loaded by the billing page only, so the body rules stay here. */
+@media (min-width: 992px) {
+  body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  body > main { min-height: 0; }
+  .workspace { height: auto; flex: 1 1 auto; min-height: 0; }
+  .context-sidebar, .context-body { min-height: 0; }
+  .cart-summary { flex-shrink: 0; }
+}
+
+/* Clear is the quiet one of the pair: it asks before it empties the order
+   (static/js/billing/clear.js), and it does not look like Bill. */
+.secondary-actions [data-action="cart.clear"] { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+
 /* ---- pieces that used to carry their look in a style attribute ---- */
 .brand-link { text-decoration: none; color: inherit; }
 .brand-sub { font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase; }

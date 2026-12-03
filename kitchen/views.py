@@ -123,7 +123,10 @@ def kitchen_data(request):
     try:
         station_name = request.GET.get("station")
         data = get_kitchen_data(request.user, station_name)
-        return JsonResponse({"kots": data})
+        # What BUMP readies here, asked for with every poll, so a change on
+        # Setup > Outlet reaches a kitchen screen without a reload.
+        bump = getattr(request.user.outlet, "bump_readies", "started")
+        return JsonResponse({"kots": data, "bump": bump})
     except Exception:
         logger.exception("Error fetching kitchen data")
         return JsonResponse({"error": "Could not load the kitchen display. Please try again."}, status=400)
@@ -186,23 +189,42 @@ def serve_item(request, item_id):
 @role_required("owner", "manager", "chef", "kitchen")
 @feature_required("kitchen_display")
 def bump_kot(request, kot_id):
-    """Mark all pending/preparing items in a KOT as ready in one tap."""
+    """BUMP: what it marks ready is the outlet's choice (Outlet.bump_readies,
+    Setup > Outlet). "started": the dishes being made; a dish nobody
+    started stays at Start Prep, and a ticket with nothing started is
+    refused with words, never answered "bumped": 0 (2 Dec 2026: the cook
+    was told nothing and the dish never moved). "all": every dish the
+    kitchen has, started or not (kitchen_service.bump_item_ready)."""
     from kitchen.models import KOTBatch
-    from kitchen.services.kitchen_service import set_item_ready
+    from kitchen.services.kitchen_service import bump_item_ready, set_item_ready
+    from tenants.models import Outlet
     try:
         # Scope by outlet as well as tenant: without order__outlet a multi-outlet
         # tenant's kitchen staff at outlet A could bump outlet B's KOT by id.
-        kot = KOTBatch.objects.select_related("order").get(
+        kot = KOTBatch.objects.select_related("order__outlet").get(
             id=kot_id,
             order__tenant=request.user.tenant,
             order__outlet=request.user.outlet,
         )
+        waiting = kot.items.filter(status__in=["sent", "preparing"])
+        not_started = 0
+        if kot.order.outlet.bump_readies == Outlet.BUMP_ALL:
+            step = bump_item_ready
+        else:
+            step = set_item_ready
+            not_started = waiting.filter(status="sent").count()
+            waiting = waiting.filter(status="preparing")
+            if not_started and not waiting.exists():
+                return JsonResponse(
+                    {"error": "Nothing on this ticket is started yet. Tap Start Prep on a dish first."},
+                    status=409,
+                )
         bumped = 0
-        for item in kot.items.filter(status__in=["sent", "preparing"]):
+        for item in waiting:
             try:
                 # False when a Ready tap got there first (a dish already
                 # ready is done, not a failure: kitchen_service._should_move).
-                bumped += set_item_ready(request.user, item.id)
+                bumped += step(request.user, item.id)
             except Exception as e:
                 # Partial success is by design (one bad item shouldn't block
                 # the rest), but a failure here used to be completely
@@ -210,7 +232,7 @@ def bump_kot(request, kot_id):
                 # with no way to tell why.
                 logger.warning("bump_kot: could not mark item %s ready: %s", item.id, e)
         logger.info("KOT #%s bumped - %d items marked ready by %s", kot.kot_number, bumped, request.user.username)
-        return JsonResponse({"success": True, "bumped": bumped})
+        return JsonResponse({"success": True, "bumped": bumped, "not_started": not_started})
     except KOTBatch.DoesNotExist:
         return JsonResponse({"error": "KOT not found"}, status=404)
 

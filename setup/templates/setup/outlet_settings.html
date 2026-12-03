@@ -213,6 +213,21 @@
                         </div>
                     </div>
 
+                    <!-- ── What BUMP on the kitchen display readies (kitchen/views.bump_kot) ── -->
+                    <div class="field-row" style="margin-top:1.25rem;">
+                        <label class="field-label" for="bump_readies">What BUMP Does</label>
+                        <select id="bump_readies" name="bump_readies" class="field-input" style="margin-top:0.4rem;">
+                            {% for value, text in outlet.BUMP_CHOICES %}
+                            <option value="{{ value }}" {% if outlet.bump_readies == value %}selected{% endif %}>{{ text }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="field-hint">
+                            The kitchen display's BUMP button. Only started: cooks tap Start Prep on each dish, and BUMP
+                            marks ready the dishes being made; a dish nobody started stays at Start Prep. Every dish:
+                            one tap marks the whole ticket ready, started or not.
+                        </div>
+                    </div>
+
                     <!-- ── Liquor hours (gated: liquor_vat feature) ── -->
                     {% if 'liquor_vat' in tenant_features %}
                     <div class="field-row" style="margin-top:1.25rem;">

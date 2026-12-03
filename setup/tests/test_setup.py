@@ -137,6 +137,38 @@ class OutletSettingsBillBelowPaidTest(TestCase):
         self.assertIn("Give the difference back first, then change the bill", page)
 
 
+class OutletSettingsBumpTest(TestCase):
+    """The owner chooses what BUMP on the kitchen display readies
+    (kitchen/views.bump_kot, 3 Dec 2026): only dishes already started, the
+    default, or every dish on the ticket."""
+
+    def setUp(self):
+        self.tenant, self.outlet = _make_tenant("Bump Kitchen")
+        self.owner = _make_user(self.tenant, self.outlet, role="owner", username="bump_owner")
+        self.client.force_login(self.owner)
+
+    def save(self, value):
+        self.client.post(reverse("outlet_settings"), {"outlet_name": self.outlet.name, "bump_readies": value})
+        self.outlet.refresh_from_db()
+        return self.outlet.bump_readies
+
+    def test_started_by_default_and_the_owner_can_choose_every_dish(self):
+        self.assertEqual(self.outlet.bump_readies, "started")
+        self.assertEqual(self.save("all"), "all")
+        self.assertEqual(self.save("started"), "started")
+
+    def test_an_unknown_choice_leaves_it_as_it_was(self):
+        self.save("all")
+        self.assertEqual(self.save("everything"), "all")
+
+    def test_the_page_offers_both_with_the_current_one_picked(self):
+        self.save("all")
+        page = self.client.get(reverse("outlet_settings")).content.decode()
+        self.assertIn('name="bump_readies"', page)
+        self.assertIn("Only dishes already started (Start Prep, then Ready)", page)
+        self.assertIn('<option value="all" selected>Every dish on the ticket, started or not</option>', page)
+
+
 class OnboardingWizardSilentFailureTest(TestCase):
     """
     Steps 2 and 3 of the onboarding wizard always redirect to the next

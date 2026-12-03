@@ -24,8 +24,8 @@ let drawn = null;
 const loader = createKitchenLoader({
   fetchFn: (...args) => fetch(...args),
   url: data.urls.kitchen_data,
-  onKots: (kots) => {
-    const html = boardHtml(kots);
+  onKots: (kots, bump) => {
+    const html = boardHtml(kots, Date.now(), bump);
     if (html === drawn) return;
     drawn = html;
     grid.innerHTML = html;

@@ -66,10 +66,23 @@ test("each dish gets the button for its next step", () => {
   assert.match(html, />3m</);
 });
 
-test("bump is offered until every dish on the ticket is ready", () => {
+test("where Bump readies every dish, it is offered until every dish on the ticket is ready", () => {
   assert.equal(allDone(kot(1, 1, [item(1, "ready"), item(2, "sent")])), false);
-  assert.match(boardHtml([kot(1, 1, [item(1, "ready"), item(2, "sent")])], NOW), /data-action="kot\.bump" data-id="1"/);
-  assert.doesNotMatch(boardHtml([kot(1, 1, [item(1, "ready"), item(2, "ready")])], NOW), /kot\.bump/);
+  assert.match(boardHtml([kot(1, 1, [item(1, "ready"), item(2, "sent")])], NOW, "all"), /data-action="kot\.bump" data-id="1"/);
+  assert.match(boardHtml([kot(1, 1, [item(1, "sent"), item(2, "preparing")])], NOW, "all"), />BUMP: All Ready</);
+  assert.doesNotMatch(boardHtml([kot(1, 1, [item(1, "ready"), item(2, "ready")])], NOW, "all"), /kot\.bump/);
+});
+
+test("where Bump readies only started dishes, it shows only when one is being made, and says how many", () => {
+  // Nothing started: no Bump at all, never a button that does nothing (2 Dec 2026).
+  assert.doesNotMatch(boardHtml([kot(1, 1, [item(1, "sent"), item(2, "sent")])], NOW, "started"), /kot\.bump/);
+  assert.match(boardHtml([kot(1, 1, [item(1, "preparing"), item(2, "sent"), item(3, "sent")])], NOW, "started"),
+    />BUMP: Ready 1 Started</);
+  // Everything left is being made: Bump readies the lot.
+  assert.match(boardHtml([kot(1, 1, [item(1, "preparing"), item(2, "ready")])], NOW, "started"), />BUMP: All Ready</);
+  assert.doesNotMatch(boardHtml([kot(1, 1, [item(1, "ready")])], NOW, "started"), /kot\.bump/);
+  // The outlet's own default when the server says nothing.
+  assert.equal(boardHtml([kot(1, 1, [item(1, "sent")])], NOW), boardHtml([kot(1, 1, [item(1, "sent")])], NOW, "started"));
 });
 
 test("what people typed is escaped: dish, note, table", () => {
@@ -110,6 +123,17 @@ test("the tickets are handed to the page", async () => {
   assert.equal(await loader.refresh(), true);
   assert.equal(seen.kots[0][0].id, 1);
   assert.equal(fetchFn.calls[0].url, "/kitchen-data/");
+});
+
+test("what Bump readies comes with every answer, so a change in Setup needs no reload", async () => {
+  const bumps = [];
+  const fetchFn = scriptedFetch([reply(200, { kots: [], bump: "started" }), reply(200, { kots: [], bump: "all" })]);
+  const loader = createKitchenLoader({
+    fetchFn, url: URLS.kitchen_data, onKots: (kots, bump) => bumps.push(bump), onFailure: () => {},
+  });
+  await loader.refresh();
+  await loader.poll();
+  assert.deepEqual(bumps, ["started", "all"]);
 });
 
 test("a station is sent with its name encoded, and All Stations sends none", async () => {
