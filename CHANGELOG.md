@@ -7,6 +7,28 @@ the source of truth.
 
 ---
 
+## 2026-12-04 (night): Every page on a phone held sideways
+
+The owner asked for the other screens to be checked sideways. A walk of every page the owner can open at 780 x 250 (a phone held sideways in its browser) found 59 of 63 pages at fault.
+
+### Fixed
+- **The header covered half a sideways screen on every page** (`static/css/rasova.css`). The theme pins it (`themes/luxury.css`) and a few pages pin it again: 117 px of 250, 177 px where its buttons wrapped, and what a page scrolled under it could not be tapped (pending refunds' Approve and Reject, the report tabs, the consumption dates, the purchase order filters, the payment method names). On a short screen it is now a slim row that scrolls away with the page.
+- **The guest QR menu sideways** (`static/css/qr_menu.css`, `static/js/qr_menu/index.js`): its pinned header and tabs left no room at all, and every dish's ADD sat under the tabs. The header scrolls away; the slim tabs stay, at the top.
+- **A category bar a header's height down with nothing above it** (`static/js/core/dom.js` `pinnedBottom`, used by `static/js/menu/management.js`, `static/js/qr_menu/index.js` and `static/js/billing/menu.js`). Three screens placed their bar, or a category jump, by the header's height whether or not the header was pinned. One shared rule now asks how far a pinned bar really reaches. The token counter's strip goes to the top when the header scrolls away.
+- **Order History's closed detail panel lay over the page from 521 to 768 px wide** (`static/css/orders/order_history.css`), a tablet included: it was parked at right: -520px, off screen only while 500 px wide, and below 769 px it is the screen's width. Its left part covered the header's Logout and More. It now slides its own width away and is hidden. The page walk had listed it as parked off screen and skipped it; it is no longer listed.
+- **A shift's remove button could not be tapped in a narrow day** (`static/css/shifts/schedule_builder.css`): it spilled into the next day, under that day's +. It wraps under the shift's name, inside it.
+- **The sign-in page on a phone held sideways wider than 768 px** (`static/css/accounts/login.css`): it kept the laptop's two halves, and the theme switch lay over the form. A short screen gets the one column too.
+- **The token counter sideways** (`static/css/token_billing.css`): its strip and bar are slimmer.
+- **The phone cart held sideways showed no dish** (`static/css/billing_parts.css`, `tokens/templates/tokens/token_billing.html`), from the owner's screenshot at 851 x 362: the cart page's title, its Order and Active tabs and its foot (total, Dispatch, then Bill and Clear) filled the screen, and the dishes had 0 px at 780 x 250 and 43 px at 915 x 370. On a short screen the title and the tabs share one row, the foot is one row (total, Bill and Clear, Dispatch on the right) and the dishes keep the rest. The token counter's cart is wider there, its foot is one row too, and the big token number in it is hidden, as the title row already says it.
+- **The menu's gap after a category sideways** (`static/css/billing.css`): Bootstrap's 48 px from 768 px wide, with the next title, took about 90 px of 250 on the live pub menu. It is 12 px on a phone held sideways, as in portrait.
+- **A black close X on a black panel in dark mode** (`static/css/themes/luxury.css`): Bootstrap whitens its X only under its own dark switch, and Rasova's dark mode is a class of its own. Six pages each carried a line for it; the token counter's cart and Menu Management did not. One rule in the theme now covers every page, and the six copies are gone.
+
+### Tests
+- `core/tests/test_browser_smoke_walk.py` walks every page a fourth time, as a phone held sideways (780 x 250): a page fails when the bars pinned while it scrolls leave less than 60% of the screen, or a control cannot be scrolled to and tapped. On the old code it fails with 87 findings, and the tablet pass fails on Order History's panel.
+- `accounts/tests/test_login_phone.py` adds 780 x 250 and 915 x 370; `static/js/tests/core.test.mjs` tests `pinnedBottom`. Each fails on the old code.
+- `orders/tests/test_billing_phone.py` `TheSidewaysCartTest` opens both carts at 780 x 250, 667 x 320, 915 x 370 and 851 x 362 with three dishes: the dishes keep at least 40% of the screen, the first is seen whole, and the main button, Bill and Clear are on screen. It fails on the old code at every size.
+- `core/tests/test_colour_walk.py` also fails a page whose close X stays black in dark mode, shown or not. On the old theme it fails on the token counter and Menu Management.
+
 ## 2026-12-04 (evening): A phone held sideways, the category bar, and the sign-in page on a phone
 
 From the owner's two screenshots that evening: the dine-in order screen on a phone held sideways (tuesdays.rasova.net, Brave, 780 x 250), and rasova.net/login/ on a phone.

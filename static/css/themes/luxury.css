@@ -91,6 +91,11 @@ html.dark {
     --bs-border-color:    var(--border-color);
     --bs-heading-color:   var(--text-main);
 }
+/* Bootstrap's close X is black and turns white only under its own
+   data-bs-theme="dark". Six pages each carried this line; the order screens
+   and Menu Management did not, and showed a black X on a black panel (the
+   colour walk, 4 Dec 2026). Once here, for every page. */
+html.dark .btn-close { filter: var(--bs-btn-close-white-filter); }
 
 /* ── Base Typography ─────────────────────────────────────── */
 html {

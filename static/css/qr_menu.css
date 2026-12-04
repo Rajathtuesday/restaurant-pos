@@ -576,3 +576,13 @@ input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1
    they had as divs and labels. */
 button.diet-filter, button.order-status-pill, button.modifier-option { font: inherit; }
 button.modifier-option { width: 100%; text-align: left; background: transparent; color: var(--text-main); }
+
+/* A guest's phone held sideways (about 250 px high): the pinned header
+   (116 px) and the tabs under it covered the whole screen, and every dish's
+   ADD went under the tabs (4 Dec 2026). The header scrolls away here; the
+   slim tabs stay (static/js/qr_menu/index.js puts them at the top). Last in
+   the file, after the rules it changes. */
+@media (max-height: 500px) {
+    .menu-header { position: static; padding: 0.6rem 1rem; }
+    .cat-tab { padding: 0.6rem 1.25rem; }
+}

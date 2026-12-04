@@ -17,7 +17,7 @@ Run: python manage.py test accounts.tests.test_login_phone
 """
 from core.tests.browser import BrowserTestCase
 
-PHONES = ((360, 640), (390, 844), (740, 340), (667, 320))
+PHONES = ((360, 640), (390, 844), (740, 340), (667, 320), (780, 250), (915, 370))
 LAPTOP = (1280, 720)
 
 LOOK = """

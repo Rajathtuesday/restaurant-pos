@@ -181,6 +181,10 @@
    compact dishes. */
 @media (max-width: 575.98px), (max-width: 991px) and (max-height: 500px) {
   .menu-area .row { --bs-gutter-x: 0.5rem; --bs-gutter-y: 0.5rem; }
+  /* The gap after a category: 48 px from 768 px wide (mb-md-5), with the
+     next title about 90 px of a 250 px screen held sideways (the live pub
+     menu, 4 Dec 2026). !important to hold over Bootstrap's own. */
+  .menu-area .row.mb-4 { margin-bottom: 0.75rem !important; }
   .menu-area { padding: 1rem 0.75rem; }
   .search-box { margin-bottom: 0.75rem; padding: 0.6rem 0; }
   .menu-section-title { font-size: 1.15rem; margin-bottom: 0.6rem; padding-top: 0.5rem; }
@@ -190,12 +194,10 @@
 }
 /* A phone held sideways: about 250 px high in a phone browser (the owner's
    screenshot, 780 x 250, 4 Dec 2026). The header stayed pinned at 96 px and
-   the floating bar took 75 px, leaving a 79 px strip for 93 px dishes. Here
-   the header is one slim row that scrolls away with the menu (scroll back
-   up for Floor Plan), and the bar is slim. */
+   the floating bar took 75 px, leaving a 79 px strip for 93 px dishes. The
+   header now scrolls away on every page held so (rasova.css); here the
+   category strip and the bar are slim too. */
 @media (max-width: 991px) and (max-height: 500px) {
-  .pos-header { position: static; padding: 0.3rem 1rem; }
-  .pos-header .brand-subtitle { display: none; }
   .mobile-category-nav { padding: 0.25rem 1rem; }
   .fab-cart { padding: 0.55rem 1rem; bottom: 8px; }
   .workspace { padding-bottom: 56px; }

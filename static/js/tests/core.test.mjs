@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { csrfToken } from "../core/csrf.js";
+import { pinnedBottom } from "../core/dom.js";
 import { pageData } from "../core/page_data.js";
 import { detectPlatform, startAndroidPrinting } from "../core/platform.js";
 import { printingSetup } from "../core/pwa.js";
@@ -103,4 +104,15 @@ test("after installing, an Android phone without the print key is told who sets 
 
   assert.equal(printingSetup({ platform: {}, serverUrl: "u", agentKey: undefined }).canTest, true);
   assert.match(printingSetup({ platform: { ios: true }, serverUrl: "u" }).title, /iOS/);
+});
+
+test("pinnedBottom: a pinned bar reaches its top plus its height; one that scrolls away, nothing", () => {
+  const bar = (position, top, height) => ({ position, top, getBoundingClientRect: () => ({ height }) });
+  const win = { getComputedStyle: (node) => ({ position: node.position, top: node.top }) };
+  assert.equal(pinnedBottom(bar("sticky", "0px", 117), win), 117, "the header pinned at the top");
+  assert.equal(pinnedBottom(bar("sticky", "56px", 52), win), 108, "a strip pinned under a 56 px header");
+  assert.equal(pinnedBottom(bar("fixed", "0px", 40), win), 40);
+  assert.equal(pinnedBottom(bar("static", "auto", 117), win), 0, "a header that scrolls away (a phone held sideways)");
+  assert.equal(pinnedBottom(bar("sticky", "auto", 30), win), 30, "sticky with no top");
+  assert.equal(pinnedBottom(null, win), 0);
 });

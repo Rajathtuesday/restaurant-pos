@@ -75,13 +75,20 @@
   background: rgba(0,0,0,0.45); z-index: 1050;
 }
 .detail-overlay.open { display: block; }
+/* Closed, the panel is slid its own width off the right edge, and hidden.
+   It used to sit at right: -520px, which is off screen only while the panel
+   is 500 px wide: below 769 px it is the screen's width, so on any screen
+   from 521 to 768 px wide (a tablet, a phone held sideways) its left part
+   stayed on the page, over the header's Logout and More (until 4 Dec 2026). */
 .detail-panel {
-  position: fixed; top: 0; right: -520px; width: 500px; max-width: 100vw;
+  position: fixed; top: 0; right: 0; width: 500px; max-width: 100vw;
   height: 100vh; background: var(--panel-bg); border-left: 1px solid var(--border-color);
-  overflow-y: auto; z-index: 1060; transition: right 0.28s ease;
+  overflow-y: auto; z-index: 1060;
+  transform: translateX(100%); visibility: hidden;
+  transition: transform 0.28s ease, visibility 0s linear 0.28s;
   display: flex; flex-direction: column;
 }
-.detail-panel.open { right: 0; }
+.detail-panel.open { transform: none; visibility: visible; transition: transform 0.28s ease, visibility 0s; }
 .detail-panel-head {
   padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-color);
   display: flex; justify-content: space-between; align-items: flex-start;

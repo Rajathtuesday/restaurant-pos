@@ -53,7 +53,6 @@ input:checked + .slider:before { transform: translateX(22px); }
 .modal-header { border-bottom: 1px solid var(--border-color); padding: 1.5rem; }
 .modal-footer { border-top: 1px solid var(--border-color); padding: 1.2rem; }
 .modal-title { font-family: 'DM Serif Display', serif; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; }
-html.dark .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 
 .form-select-luxury, .form-input-luxury {
     background-color: transparent !important; border: none;

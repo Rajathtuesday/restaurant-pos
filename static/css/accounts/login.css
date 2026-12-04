@@ -309,8 +309,10 @@ html.dark .auth-card { box-shadow: none; }
    Last in the file on purpose. This used to sit near the top, before the
    panel's own "display: flex", which then won: from May 2026 to 4 Dec 2026
    the dark welcome panel showed on every phone, squeezed into a strip that
-   cut its words in half (accounts/tests/test_login_phone.py). */
-@media (max-width: 768px) {
+   cut its words in half (accounts/tests/test_login_phone.py). A phone held
+   sideways is often wider than 768 px but short: it gets the one column too
+   (at 780 x 250 the two halves put the theme switch over the form). */
+@media (max-width: 768px), (max-height: 500px) {
   body { grid-template-columns: minmax(0, 1fr); }
   .left-panel { display: none; }
   /* Room at the top for the theme switch: it sat over the form's corner. */

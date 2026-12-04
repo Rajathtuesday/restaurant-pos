@@ -16,7 +16,14 @@
 .schedule-grid td.staff-name { font-size: 0.85rem; font-weight: 500; vertical-align: middle; padding: 0.6rem 0.8rem; border-right: 1px solid var(--gold); background: var(--panel); }
 .today-col { background: rgba(197,160,89,0.05) !important; }
 
-.sched-chip { background: rgba(197,160,89,0.15); border-left: 3px solid var(--gold); padding: 0.25rem 0.4rem; font-size: 0.72rem; border-radius: 2px; display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; margin-bottom: 3px; }
+.sched-chip { background: rgba(197,160,89,0.15); border-left: 3px solid var(--gold); padding: 0.25rem 0.4rem; font-size: 0.72rem; border-radius: 2px; display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; flex-wrap: wrap; margin-bottom: 3px; }
+/* In a narrow day (a tablet, a phone held sideways: about 54 px inside the
+   chip) the name and the fingertip-sized remove button do not fit side by
+   side: the button wraps under the name, inside the chip. It used to spill
+   into the next day, under that day's +, where no tap could reach it
+   (until 4 Dec 2026). */
+.chip-label { min-width: 0; overflow-wrap: anywhere; }
+.chip-delete { margin-left: auto; }
 .sched-chip.overtime { border-left-color: var(--red); background: rgba(239,68,68,0.12); }
 .chip-label { line-height: 1.3; }
 .chip-delete { color: var(--muted); font-size: 0.8rem; cursor: pointer; flex-shrink: 0; }

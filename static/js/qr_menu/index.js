@@ -10,7 +10,7 @@
  * missing required option is said inside the options sheet.
  */
 import { readTable, line as taxLine, totals as taxTotals } from "../cart_tax.js";
-import { delegate, onReady, qsa } from "../core/dom.js";
+import { delegate, onReady, pinnedBottom, qsa } from "../core/dom.js";
 import { rupees } from "../core/money.js";
 import { pageData } from "../core/page_data.js";
 import { note as offerNote, onCart, readPage } from "../offers.js";
@@ -350,10 +350,12 @@ function stickyNav() {
   const header = document.querySelector(".menu-header");
   const tabs = document.querySelector(".category-tabs");
   if (!header || !tabs) return;
-  const headerHeight = header.getBoundingClientRect().height;
-  // The tabs sit just under the (sticky) header. Both are sticky, so they
-  // already take their height in the page; only a tapped section's title
-  // needs room under them.
+  // The tabs sit just under the header while it is pinned. On a phone held
+  // sideways it is not (qr_menu.css): it scrolls away and the tabs go to the
+  // top, instead of stopping a header's height down with nothing above them
+  // (4 Dec 2026). Both are sticky, so they already take their height in the
+  // page; only a tapped section's title needs room under them.
+  const headerHeight = pinnedBottom(header);
   tabs.style.top = headerHeight + "px";
   const room = headerHeight + tabs.getBoundingClientRect().height + 16;
   qsa(".category-section").forEach((section) => { section.style.scrollMarginTop = room + "px"; });

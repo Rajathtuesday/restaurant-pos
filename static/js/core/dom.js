@@ -31,3 +31,21 @@ export function onReady(fn, doc = document) {
     fn();
   }
 }
+
+/*
+ * How far down the screen `node` reaches while pinned at the top: its
+ * sticky top plus its height when it stays put as the page scrolls
+ * (position sticky or fixed), 0 when it scrolls away with the page.
+ *
+ * The header is pinned on a tall screen and scrolls away on a phone held
+ * sideways (rasova.css). A bar placed under it, or a jump that leaves room
+ * for it, asks this instead of the header's height: three screens put
+ * their category bar a header's height down with nothing above it
+ * (4 Dec 2026).
+ */
+export function pinnedBottom(node, win = globalThis) {
+  if (!node) return 0;
+  const style = win.getComputedStyle(node);
+  if (style.position !== "sticky" && style.position !== "fixed") return 0;
+  return (parseFloat(style.top) || 0) + node.getBoundingClientRect().height;
+}

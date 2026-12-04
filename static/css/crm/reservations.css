@@ -14,4 +14,3 @@
 .modal-content { border-radius: 0; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-main); }
 .form-control { border-radius: 0; border: 1px solid var(--border-color); background: transparent; color: var(--text-main); }
 .form-control:focus { border-color: var(--accent-gold); box-shadow: none; background: transparent; color: var(--text-main); }
-html.dark .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }

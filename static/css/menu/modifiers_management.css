@@ -37,7 +37,6 @@
 .btn-gold { background: var(--accent-gold); border-color: var(--accent-gold); color: var(--on-gold, #111111); }
 .btn-gold:hover { background: #b59250; border-color: #b59250; color: #fff; }
 
-html.dark .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
 html.dark .modal-content { background: var(--panel-bg); border-color: var(--border-color); color: var(--text-main); }
 html.dark .modal-header, html.dark .modal-footer { border-color: var(--border-color); }
 html.dark .table { color: var(--text-main); }

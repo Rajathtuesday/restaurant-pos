@@ -242,6 +242,67 @@ class TheSidewaysPhoneTest(PhoneBase):
                 self.assertGreaterEqual(seen["count"], 4)
 
 
+# The cart held sideways: what share of the screen is left to the dishes, is
+# the first dish seen whole, and are the buttons that finish the order on it.
+CART_ROOM = """
+const room = (pageSel, listSel, footSel) => {
+  const list = document.querySelector(listSel).getBoundingClientRect();
+  const first = document.querySelector(`${pageSel} .cart-row`);
+  const r = first ? first.getBoundingClientRect() : null;
+  return {
+    list: Math.round(Math.min(list.bottom, innerHeight) - Math.max(list.top, 0)),
+    share: Math.round(100 * (Math.min(list.bottom, innerHeight) - Math.max(list.top, 0)) / innerHeight),
+    first: r && r.top >= list.top - 1 && r.bottom <= list.bottom + 1 ? "whole" : (r ? `at ${Math.round(r.top)}-${Math.round(r.bottom)} in ${Math.round(list.top)}-${Math.round(list.bottom)}` : "missing"),
+    foot: Math.round(document.querySelector(footSel).getBoundingClientRect().height),
+  };
+};
+"""
+
+
+class TheSidewaysCartTest(PhoneBase):
+    """Held sideways (about 250 to 370 px high), the cart page's title, its
+    Order and Active tabs and its foot filled the screen: the owner's 851 x
+    362 screenshot showed Total, Dispatch, Bill and Clear and no dish at
+    all. The dishes keep at least 40 percent of the screen, the first one is
+    seen whole, and Dispatch, Bill and Clear stay on screen."""
+
+    def test_the_dine_in_cart_shows_its_dishes_held_sideways(self):
+        adds = "".join(f"await addDish({self.dishes[i].id});" for i in range(3))
+        for width, height in SIDEWAYS + ((851, 362),):
+            with self.subTest(phone=f"{width}x{height}"):
+                seen = self.browse([("cart", ADD_DISH + ON_SCREEN + CART_ROOM + adds + """
+                    t.click(".fab-cart");
+                    await t.until(() => document.getElementById("mobileCartPage").classList.contains("show"));
+                    await new Promise((r) => setTimeout(r, 400));
+                    return { ...room("#mobileCartPage", "#mobileCartPage .mobile-cart-page-body", "#cartSummaryBlockMobile"),
+                             main: onScreen('#cartSummaryBlockMobile [data-action="order.submit"]'),
+                             bill: onScreen('#cartSummaryBlockMobile [data-action="order.bill"]'),
+                             clear: onScreen('#cartSummaryBlockMobile [data-action="cart.clear"]') };
+                """)], url=f"/billing/?table={self.table.id}", viewport=self.phone(width, height))["cart"]
+                self.assertEqual((seen["first"], seen["main"], seen["bill"], seen["clear"]),
+                                 ("whole", "on screen", "on screen", "on screen"), seen)
+                self.assertGreaterEqual(seen["share"], 40, seen)
+
+    def test_the_token_cart_shows_its_dishes_held_sideways(self):
+        for width, height in SIDEWAYS + ((851, 362),):
+            with self.subTest(phone=f"{width}x{height}"):
+                order = self.token_order()
+                taps = "".join(f"t.click('.menu-card[data-id=\"{self.dishes[i].id}\"]');" for i in range(3))
+                seen = self.browse([("cart", ON_SCREEN + CART_ROOM + taps + """
+                    t.click("#fabCart");
+                    await t.until(() => document.querySelector("#mobileCartOffcanvas.show"));
+                    await new Promise((r) => setTimeout(r, 500));
+                    return { ...room("#mobileCartOffcanvas", "#cartViewMobile", "#cartSummaryBlockMobile"),
+                             main: onScreen('#cartSummaryBlockMobile [data-action="order.submit"]'),
+                             clear: onScreen('#cartSummaryBlockMobile [data-action="cart.clear"]') };
+                """)], url=f"/token/{order.id}/bill/", viewport=self.phone(width, height))["cart"]
+                TokenOrder.objects.all().delete()      # before the checks, so a failing size
+                Order.objects.all().delete()           # leaves the next one its token number
+                self.assertEqual((seen["first"], seen["main"], seen["clear"]),
+                                 ("whole", "on screen", "on screen"), seen)
+                self.assertGreaterEqual(seen["share"], 40, seen)
+
+
 class TheCategoryBarTest(PhoneBase):
     """Tapping a category on a phone shows its dishes. The bar scrolled the
     window, but the menu scrolled in a box of its own, one screen high: the

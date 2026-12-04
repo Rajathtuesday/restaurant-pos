@@ -10,6 +10,7 @@
  * sheet. A required group is kept here as the server keeps it: the sheet
  * names the group still to pick.
  */
+import { pinnedBottom } from "../core/dom.js";
 import { rupees } from "../core/money.js";
 import { esc } from "../order_edit.js";
 
@@ -37,25 +38,16 @@ export function createMenu({ doc = document, options = NO_OPTIONS, win = globalT
     });
   }
 
-  // How far down the screen something pinned at the top reaches: a header
-  // or a category strip that stays put while the page scrolls under it.
-  // Nothing, when it scrolls away with the page (the header on a phone held
-  // sideways, billing.css; the dine-in screen's category strip).
-  function pinnedBottom(selector) {
-    const node = doc.querySelector(selector);
-    if (!node) return 0;
-    const style = win.getComputedStyle(node);
-    if (style.position !== "sticky" && style.position !== "fixed") return 0;
-    return (parseFloat(style.top) || 0) + node.offsetHeight;
-  }
-
   function scrollToCategory(targetId, item) {
     activateCategory(item);
     const target = el(targetId);
     if (!target) return;
     if (win.innerWidth < 992) {
       // On a phone the page itself scrolls (both order screens).
-      const pinned = Math.max(pinnedBottom(".pos-header"), pinnedBottom(".mobile-category-nav"));
+      // Only what stays pinned at the top: the header scrolls away on a
+      // phone held sideways, the dine-in category strip always does.
+      const pinned = Math.max(pinnedBottom(doc.querySelector(".pos-header"), win),
+                              pinnedBottom(doc.querySelector(".mobile-category-nav"), win));
       const top = target.getBoundingClientRect().top + win.scrollY - pinned - 12;
       win.scrollTo({ top, behavior: "smooth" });
     } else {

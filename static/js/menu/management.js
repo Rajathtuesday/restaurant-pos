@@ -12,7 +12,7 @@
  * menu.views.management_views.menu_page_data.
  */
 import { api, ui } from "../core/app.js";
-import { delegate } from "../core/dom.js";
+import { delegate, pinnedBottom } from "../core/dom.js";
 import { pageData } from "../core/page_data.js";
 import { withId } from "../billing/urls.js";
 import { goTo } from "../core/site_path.js";
@@ -286,7 +286,10 @@ function fixStickyNav() {
   const header = document.querySelector(".pos-header");
   const nav = document.querySelector(".cat-nav-bar");
   if (!header || !nav) return;
-  const headerHeight = header.getBoundingClientRect().height;
+  // Under the header while it is pinned; at the top when it scrolls away
+  // (a phone held sideways, rasova.css), not a header's height down with
+  // nothing above it (4 Dec 2026).
+  const headerHeight = pinnedBottom(header);
   const navHeight = nav.getBoundingClientRect().height;
   nav.style.top = headerHeight + "px";
   all(".category-section").forEach((s) => { s.style.scrollMarginTop = (headerHeight + navHeight + 16) + "px"; });

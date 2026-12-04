@@ -24,13 +24,16 @@ page when it answers the owner's GET with 200 and HTML. Each page fails on:
     its content instead of growing to its max-width)
   - an em dash among the words on screen (the house rule, 26 Nov 2026)
 
-The walk goes three times: a laptop (1400 px, light), a phone (390 px,
-light) and a tablet (768 px, dark). On the phone and the tablet a page
-also fails on words, a field or a button that runs past the edge of the
-screen, whether the page scrolls sideways or something hides it. Until
-26 Nov 2026 the walk only went at 1400 px, and a sweep by hand found a
-dozen pages cut off on a phone or a tablet
-(md_files/rasova_fault_fix_plan_2026-11-26.md).
+The walk goes four times: a laptop (1400 px, light), a phone (390 px,
+light), a tablet (768 px, dark) and a phone held sideways (780 x 250). On
+the phones and the tablet a page also fails on words, a field or a button
+that runs past the edge of the screen, whether the page scrolls sideways or
+something hides it. Until 26 Nov 2026 the walk only went at 1400 px, and a
+sweep by hand found a dozen pages cut off on a phone or a tablet
+(md_files/rasova_fault_fix_plan_2026-11-26.md). Held sideways, a page also
+fails when the bars pinned while it scrolls leave less than 60% of the
+screen, or a control cannot be scrolled to and tapped (SHORT_SCREEN; until
+4 Dec 2026 nothing was looked at sideways, and 59 of 63 pages failed).
 
 A new page is walked the day its URL is added, with no change here.
 """
@@ -63,7 +66,11 @@ PARKED = {
     # screen, and every "Order Sent" showed so. Never park a box to make the
     # walk pass without looking at why it is off the edge.)
     ".drawer:not(.open)": "a purchase order drawer (new, receive), slid off screen until opened",
-    "#detailPanel": "Order History's detail panel, slid off screen until an order is opened",
+    # (#detailPanel, Order History's detail panel, was parked here as "slid
+    # off screen until an order is opened". It was not, from 521 to 768 px
+    # wide: its left part lay over the page and the header's Logout. It now
+    # slides its own width away and is hidden, and needs no place here;
+    # 4 Dec 2026.)
     ".marquee-section": "the marketing page's ticker runs past the edges on purpose",
 }
 
@@ -122,10 +129,92 @@ const at = text.indexOf("\u2014");
 return at < 0 ? null : text.slice(Math.max(0, at - 40), at + 40).replace(/\s+/g, " ");
 """
 
+# A phone held sideways: what stays pinned while the page scrolls must leave
+# most of the screen, and every control must be reachable: scrolled to, as a
+# thumb would, and the one a tap at its middle lands on. On 4 Dec 2026, at
+# 780 x 250 (the owner's screenshot), 59 of 63 pages failed: the pinned
+# header took 117 px, 177 px where its buttons wrapped, and covered what the
+# page scrolled under it (Approve, the report tabs, date fields); the guest
+# menu's header and tabs left no room at all; a shift's remove button sat
+# under the next day's +; Order History's closed panel lay over Logout.
+SHORT_SCREEN = r"""
+const vh = innerHeight, W = document.documentElement.clientWidth;
+const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+const closed = PARKED_SELECTORS + ", .modal:not(.show), .offcanvas:not(.show), [hidden], dialog:not([open])";
+const name = (el) => {
+  let s = el.tagName.toLowerCase();
+  if (el.id) s += "#" + el.id;
+  const cls = [...el.classList].slice(0, 2);
+  if (cls.length) s += "." + cls.join(".");
+  const t = (el.innerText || el.value || el.placeholder || el.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  return t ? `${s} "${t}"` : s;
+};
+const visible = (el) => {
+  if (el.closest(closed)) return false;
+  const shut = el.closest("details:not([open])");
+  if (shut && !el.closest("summary")) return false;
+  for (let p = el; p; p = p.parentElement) {
+    const cs = getComputedStyle(p);
+    if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") return false;
+  }
+  return el.getClientRects().length > 0;
+};
+// A closed sheet or drawer slid off the screen (a fixed box wholly outside it).
+const slidAway = (el) => {
+  for (let p = el; p; p = p.parentElement) {
+    if (getComputedStyle(p).position !== "fixed") continue;
+    const r = p.getBoundingClientRect();
+    if (r.top >= vh - 1 || r.bottom <= 1 || r.left >= W - 1 || r.right <= 1) return true;
+  }
+  return false;
+};
+const wrong = [];
+
+// What stays put while the page scrolls 40 px (fixed, or sticky and stuck).
+const room = document.documentElement.scrollHeight - vh;
+const y = Math.max(0, Math.floor(room / 2) - 20);
+const bars = [...document.querySelectorAll("body *")].filter((el) => {
+  const p = getComputedStyle(el).position;
+  return (p === "fixed" || p === "sticky") && visible(el) && !slidAway(el);
+});
+window.scrollTo({ top: y, behavior: "instant" });
+await frame();
+const before = new Map(bars.map((el) => [el, el.getBoundingClientRect().top]));
+window.scrollTo({ top: y + 40, behavior: "instant" });
+await frame();
+let top = 0, bottom = vh;
+const pinned = [];
+for (const el of bars) {
+  const r = el.getBoundingClientRect();
+  const stuck = getComputedStyle(el).position === "fixed" || (room >= 40 && Math.abs(r.top - before.get(el)) < 1);
+  if (!stuck || r.width < W * 0.4 || r.height < 16 || r.bottom <= 0 || r.top >= vh || r.height > vh * 0.9) continue;
+  if (r.top + r.height / 2 < vh / 2) top = Math.max(top, r.bottom); else bottom = Math.min(bottom, r.top);
+  pinned.push(`${name(el)} ${Math.round(r.top)}..${Math.round(r.bottom)}`);
+}
+if (bottom - top < vh * 0.6) wrong.push(`pinned bars leave ${Math.round(bottom - top)} of ${vh} px: ${pinned.join("; ")}`);
+
+// Every control: scrolled to the middle of the screen, then tapped there.
+const controls = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [data-action]")]
+  .filter((el) => visible(el) && !slidAway(el));
+for (const el of controls) {
+  el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  const box = el.getClientRects()[0];          // the first line of a link that wraps
+  if (!box || box.width < 2 || box.height < 2) continue;
+  const x = Math.min(Math.max(box.left + box.width / 2, 1), W - 1), at = box.top + box.height / 2;
+  const hit = at >= 0 && at <= vh ? document.elementFromPoint(x, at) : null;
+  const ok = !!hit && (hit === el || el.contains(hit) || (el.labels && [...el.labels].includes(hit)));
+  if (!ok) wrong.push(`out of reach: ${name(el)} ${hit ? "under " + name(hit) : "at " + Math.round(at) + " px of " + vh}`);
+  if (wrong.length >= 4) break;
+}
+window.scrollTo({ top: 0, behavior: "instant" });
+return wrong;
+""".replace("PARKED_SELECTORS", repr(", ".join(PARKED)))
+
 # Each pass of the walk: the screen, and whether the page is in dark mode.
 LAPTOP = {"viewport": {"width": 1400, "height": 900}}
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "fits": True}
 TABLET = {"viewport": {"width": 768, "height": 1024}, "has_touch": True, "dark": True, "fits": True}
+SIDEWAYS = {"viewport": {"width": 780, "height": 250}, "is_mobile": True, "has_touch": True, "fits": True, "short": True}
 
 # A CSS rule among the page's visible words: "selector { property: value }".
 # innerText leaves out <style> and hidden elements, so a match means the
@@ -271,9 +360,10 @@ class BrowserSmokeWalkTest(BrowserTestCase):
         self.restaurant = Restaurant("Alpha", "walk-alpha")
         rows_a_phone_must_fit(self.restaurant)
 
-    def open(self, context, url, fits=False):
+    def open(self, context, url, fits=False, short=False):
         """Open one page; return what went wrong on it, as a list of lines.
-        `fits`: also look for anything cut off at the screen's edges."""
+        `fits`: also look for anything cut off at the screen's edges.
+        `short`: a phone held sideways; the pinned bars and every control's reach."""
         problems = []
         page = context.new_page()
         page.set_default_timeout(30_000)
@@ -304,6 +394,8 @@ class BrowserSmokeWalkTest(BrowserTestCase):
                 problems.append(f"em dash on screen: {dash!r}")
             if fits:
                 problems.extend(page.evaluate("async () => {" + CUT_OFF + "}"))
+            if short:
+                problems.extend(page.evaluate("async () => {" + SHORT_SCREEN + "}"))
         except Exception as e:  # noqa: BLE001 -- reported as this page's problem
             problems.append(f"could not open: {str(e).splitlines()[0]}")
         finally:
@@ -327,7 +419,8 @@ class BrowserSmokeWalkTest(BrowserTestCase):
                                   "url": self.live_server_url}])
             for name, url in pages:
                 # The same problem twice on one page is one finding.
-                for problem in dict.fromkeys(self.open(context, url, fits=screen.get("fits", False))):
+                for problem in dict.fromkeys(self.open(context, url, fits=screen.get("fits", False),
+                                                       short=screen.get("short", False))):
                     findings.append(f"{url} ({name}): {problem}")
         finally:
             context.close()
@@ -347,3 +440,6 @@ class BrowserSmokeWalkTest(BrowserTestCase):
 
     def test_every_page_fits_a_tablet_in_dark_mode(self):
         self.assertWalkClean(self.walk(TABLET), "tablet, 768 px, dark")
+
+    def test_every_page_works_on_a_phone_held_sideways(self):
+        self.assertWalkClean(self.walk(SIDEWAYS), "a phone held sideways, 780 x 250")

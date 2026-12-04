@@ -202,6 +202,20 @@ body {
     .header-clock, .header-history { display: none !important; }
 }
 
+/* A phone held sideways: about 250 px high in a phone browser (the owner's
+   screenshot, 780 x 250, 4 Dec 2026). The theme pins the header on every
+   page (themes/luxury.css), and a few pages pin it again: at 117 px, 177 px
+   where its buttons wrapped, it covered half the screen or more, and the
+   buttons a page scrolled up under it (Approve, the report tabs, the date
+   fields) could not be tapped. Here the header is a slim row that scrolls
+   away with the page; scroll back up to reach it. "header.pos-header" so it
+   holds over the pages' own ".pos-header" rules, which load after this
+   file. core/tests/test_browser_smoke_walk.py walks every page so. */
+@media (max-height: 500px) {
+    header.pos-header { position: static; padding-top: 0.3rem; padding-bottom: 0.3rem; }
+    header.pos-header .brand-subtitle { display: none; }
+}
+
 /* The printer chip (core/_printer_chip.html, static/js/core/printing_status.js). */
 .printer-chip {
     display: inline-flex; align-items: center; gap: 6px;

@@ -13,6 +13,8 @@ them all, in both modes, and fails on:
     below a contrast of MIN_CONTRAST (white on white, black on black).
     Text over an image or a gradient is not judged: its background is not
     one colour.
+  - a close X (Bootstrap's .btn-close) drawn black in dark mode, open or
+    not: the token counter's cart showed one on a black panel (4 Dec 2026).
 
 The pages are the smoke walk's (core/tests/test_browser_smoke_walk.py): a new
 page is walked the day its URL is added.
@@ -81,6 +83,13 @@ async (minContrast) => {
     if (l !== null && (dark ? l > 0.2 : l < 0.6)) {
       found.push(`page colour ${getComputedStyle(document.body).backgroundColor} in ${dark ? "dark" : "light"} mode`);
     }
+  }
+  // Bootstrap draws its close X black and whitens it only under its own
+  // data-bs-theme; here dark is html.dark. Every X on the page, shown or
+  // not (most sit in a closed dialog), so a page is judged at any size.
+  if (dark) {
+    const black = [...document.querySelectorAll(".btn-close")].find((x) => getComputedStyle(x).filter === "none");
+    if (black) found.push(`a close X drawn black on the dark page: ${black.outerHTML.slice(0, 80)}`);
   }
   const seen = new Set();
   for (const el of document.body.querySelectorAll("*")) {
