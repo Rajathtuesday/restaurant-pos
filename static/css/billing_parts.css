@@ -29,3 +29,53 @@
 .summary-row.is-hidden { display: none; }
 .parcel-btn.is-on { border-color: var(--accent-gold); color: var(--gold-text); background: rgba(197,160,89,0.06); }
 .menu-card.just-added { border-color: var(--accent-gold); background: rgba(197,160,89,0.10); }
+
+/* ---- the dish sheet (orders/templates/orders/_dish_sheet.html) ---- */
+.sheet-note { display: block; width: 100%; }
+/* The whole row is the target, 48 px tall: the box alone was 16 px and its
+   row 19 px, under a thumb's 44 (4 Dec 2026). */
+.sheet-takeaway {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 48px;
+  margin: 0.5rem 0 0; cursor: pointer; user-select: none;
+}
+.sheet-takeaway .form-check-input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; float: none; }
+/* Which required group still needs a pick, inside the sheet. */
+.sheet-problem { color: #ef4444; font-size: 0.85rem; font-weight: 600; margin: 0.25rem 0 0; }
+
+/* ---- a card's count and the dine-in screen's + ---- */
+.menu-card { position: relative; }
+.menu-card .cart-badge {
+  position: absolute; top: -8px; right: -8px; z-index: 2;
+  display: none; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; line-height: 1;
+  background: var(--accent-gold); color: var(--on-gold, #111111);
+  font-size: 0.75rem; font-weight: 900; box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+.menu-card.in-cart { border-color: rgba(197,160,89,0.5); }
+.menu-card.in-cart .cart-badge { display: flex; }
+/* + adds one at once; tapping the rest of the card opens the sheet. */
+.card-add {
+  flex-shrink: 0; width: 44px; height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--accent-gold); border-radius: 0; background: transparent;
+  color: var(--gold-text); font-size: 1.15rem; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.card-add:active { background: var(--accent-gold); color: var(--on-gold, #111111); }
+
+/* ---- the phone cart's foot, both screens ----
+   Pinned under the scrolling dishes and breakdown, it holds only what
+   finishes an order: the total, the main button and the small actions
+   (Bill, Clear). Slim, so the dishes keep the screen (4 Dec 2026: Bill and
+   Clear sat in the scrolling list, under this foot; the token counter's
+   foot carried the whole breakdown, 315 px of a 622 px phone). */
+.cart-foot {
+  flex-shrink: 0;
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+}
+.cart-foot .summary-total { margin: 0 0 0.5rem; }
+.cart-foot .send-btn { min-height: 52px; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.cart-foot .secondary-actions { margin-top: 0.4rem; }
+.cart-foot .secondary-actions .btn-luxury,
+.cart-foot .btn-clear { min-height: 44px; }
+.cart-page-breakdown { border-top: 1px dashed var(--border-color); margin-top: 1rem; padding-top: 1rem; }

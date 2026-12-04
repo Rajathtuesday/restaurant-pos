@@ -66,16 +66,22 @@
       {% endif %}
       {% for category in categories %}
       <h3 id="cat{{ category.id }}" class="menu-section-title">{{ category.name }}</h3>
-      <div class="row g-3 g-md-4 mb-5">
+      {# Two columns on a phone too (one dish per screen at 320 px before 4 Dec 2026). #}
+      <div class="row g-2 g-sm-3 g-md-4 mb-4 mb-md-5">
         {% for item in category.items.all %}
-        <div class="col-12 col-sm-6 col-lg-4 menu-item-searchable">
+        <div class="col-6 col-lg-4 menu-item-searchable">
           <div class="menu-card" data-action="menu.pick" data-id="{{ item.id }}" data-name="{{ item.name }}" data-price="{{ item.price|stringformat:'s' }}" data-gst="{{ item.gst_percentage|stringformat:'s' }}" data-veg="{{ item.is_veg|yesno:'1,0' }}" data-parcel="{{ item.parcel_charge|default:0|stringformat:'s' }}">
-            <div>
+            <span class="cart-badge">0</span>
+            <div class="menu-card-text">
               <div class="item-name">
                 <span class="veg-dot {% if item.is_veg %}veg{% else %}nonveg{% endif %}"></span>{{ item.name }}
               </div>
+              <div class="item-price">₹{{ item.price|floatformat:0 }}</div>
             </div>
-            <div class="item-price">₹{{ item.price|floatformat:0 }}</div>
+            {# Tapping the card opens the sheet (a note, takeaway); + adds one at once. A dish with options has no +: it always asks. #}
+            {% if item.id not in page_data.options.dishes %}
+            <button type="button" class="card-add" data-action="menu.quick" aria-label="Add one {{ item.name }}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+            {% endif %}
           </div>
         </div>
         {% endfor %}
@@ -142,6 +148,10 @@
         <button type="button" class="btn-luxury btn-luxury-primary w-100 py-3 send-btn send-btn--pay" data-action="order.submit">
           <i class="bi bi-cash-coin me-2"></i>PAY &amp; PRINT SLIP
         </button>
+        {# The counter had no Clear: a wrong cart came off one dish at a time (4 Dec 2026). #}
+        <div class="d-flex gap-2 secondary-actions">
+          <button type="button" class="btn-luxury w-100" data-action="cart.clear">Clear</button>
+        </div>
         {% else %}
         <button type="button" class="btn-luxury btn-luxury-primary w-100 py-3 send-btn" data-action="order.submit">Dispatch <i class="bi bi-arrow-right ms-2"></i></button>
         <div class="d-flex gap-2 secondary-actions">
@@ -155,9 +165,10 @@
 
 </div>
 
-<!-- MOBILE FAB -->
+<!-- MOBILE FAB: "View Order · 2 items · ₹462", or "View Order" when the cart is empty. It stays:
+     on a phone the Active tab (what the table already ordered) is behind it. -->
 <button type="button" class="fab-cart" data-action="mobile.open">
-  View Order (<span class="view-total">₹0</span>)
+  <span class="fab-words">View Order</span>
 </button>
 
 <!-- MOBILE CART PAGE (full-viewport overlay, not a drawer; static/js/billing/ui.js opens and closes it) -->
@@ -210,53 +221,38 @@
           <span class="parcel-btn-text">{{ page_data.parcelOffer }}</span>
         </button>
         {% endif %}
-        {% if not auto_kot_mode %}
-        <div class="d-flex gap-2 secondary-actions mt-2">
-          <button type="button" class="btn-luxury w-50" data-action="order.bill">Bill</button>
-          <button type="button" class="btn-luxury w-50" data-action="cart.clear">Clear</button>
-        </div>
-        {% endif %}
       </div>
     </div>
     <div class="context-body flex-grow-1 d-none" id="runningViewMobile">
       <div id="runningItemsMobile"></div>
     </div>
   </div>
-  <div class="cart-summary cart-summary--mobile" id="cartSummaryBlockMobile">
+  {% comment %}
+    The phone cart's foot is pinned and holds everything that finishes an order: the total, the
+    main button, and Bill and Clear. The dishes and the breakdown above it scroll. Bill and Clear
+    used to be the last thing in the scrolling list, hidden under this foot (4 Dec 2026).
+  {% endcomment %}
+  <div class="cart-summary cart-summary--mobile cart-foot" id="cartSummaryBlockMobile">
     <div class="summary-total"><span>Total</span><span class="view-total">₹0</span></div>
     {% if auto_kot_mode %}
-    <button type="button" class="btn-luxury btn-luxury-primary w-100 py-3 send-btn send-btn--pay" data-action="order.submit">
+    <button type="button" class="btn-luxury btn-luxury-primary w-100 send-btn send-btn--pay" data-action="order.submit">
       <i class="bi bi-cash-coin me-2"></i>PAY &amp; PRINT SLIP
     </button>
+    <div class="d-flex gap-2 secondary-actions">
+      <button type="button" class="btn-luxury w-100" data-action="cart.clear">Clear</button>
+    </div>
     {% else %}
-    <button type="button" class="btn-luxury btn-luxury-primary w-100 py-3 send-btn" data-action="order.submit">Dispatch Order <i class="bi bi-arrow-right ms-2"></i></button>
+    <button type="button" class="btn-luxury btn-luxury-primary w-100 send-btn" data-action="order.submit">Dispatch Order <i class="bi bi-arrow-right ms-2"></i></button>
+    <div class="d-flex gap-2 secondary-actions">
+      <button type="button" class="btn-luxury w-50" data-action="order.bill">Bill</button>
+      <button type="button" class="btn-luxury w-50" data-action="cart.clear">Clear</button>
+    </div>
     {% endif %}
   </div>
 </div>
 
-<!-- ITEM MODAL -->
-<div class="modal fade" id="itemModal" tabindex="-1">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header border-0 pb-0">
-        <h5 class="modal-title" id="modalItemName">Item Name</h5>
-      </div>
-      <div class="modal-body">
-        <div id="modifierContainer"></div>
-        <p class="text-muted text-uppercase mt-3 sheet-label">Special Instructions</p>
-        <textarea id="itemNote" class="form-control form-control-minimal" rows="2" placeholder="Dietary requirements or prep notes..."></textarea>
-        <div class="form-check mt-3">
-          <input class="form-check-input" type="checkbox" id="itemTakeaway">
-          <label class="form-check-label text-uppercase sheet-label" for="itemTakeaway">Pack as Takeaway</label>
-        </div>
-      </div>
-      <div class="modal-footer border-0 pt-0">
-        <button type="button" class="btn-luxury btn-quiet" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn-luxury btn-luxury-primary" data-action="menu.add">Add to Order</button>
-      </div>
-    </div>
-  </div>
-</div>
+<!-- THE DISH SHEET -->
+{% include "orders/_dish_sheet.html" %}
 
 {% if auto_kot_mode %}
 <!-- The counter's payment sheet: shown once the order exists, before payment -->

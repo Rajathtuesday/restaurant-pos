@@ -194,7 +194,7 @@ class DineInTest(BillingBrowserBase):
             """),
         ], viewport={"width": 390, "height": 800, "mobile": True})
         self.assertEqual(seen["phone"], {"shown": True, "open": True, "rows": 1, "closed": True,
-                                         "fab": "View Order (₹30)"})
+                                         "fab": "View Order · 1 item · ₹30"})
 
 
 class CounterTest(BillingBrowserBase):

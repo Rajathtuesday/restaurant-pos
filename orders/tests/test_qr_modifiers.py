@@ -67,17 +67,26 @@ class GuestOrderWithModifiersTest(TestCase):
     def test_the_price_comes_from_the_database_not_the_request(self):
         # The page sends only ids. Extra fields a hostile client adds are ignored.
         resp = self._place([{"id": self.item.id, "quantity": 1,
-                             "modifiers": [self.cheese.id], "price": 0, "modifier_price": 0}])
+                             "modifiers": [self.medium.id, self.cheese.id], "price": 0, "modifier_price": 0}])
         self.assertEqual(resp.status_code, 200)
         order = Order.objects.get(id=resp.json()["order_id"])
         self.assertEqual(order.subtotal, Decimal("250.00"))
 
     def test_an_order_with_no_extras_still_works(self):
-        resp = self._place([{"id": self.item.id, "quantity": 1}])
+        # Spice level is required: only it is picked, no add-ons.
+        resp = self._place([{"id": self.item.id, "quantity": 1, "modifiers": [self.medium.id]}])
         self.assertEqual(resp.status_code, 200)
         order = Order.objects.get(id=resp.json()["order_id"])
         self.assertEqual(order.subtotal, Decimal("220.00"))
-        self.assertEqual(OrderItemModifier.objects.count(), 0)
+        self.assertEqual(list(OrderItemModifier.objects.values_list("name", flat=True)), ["Medium"])
+
+    def test_the_required_spice_level_cannot_be_skipped(self):
+        """The QR page asked for it, but the server took the order without it
+        (4 Dec 2026: menu/services/dish_options.py)."""
+        resp = self._place([{"id": self.item.id, "quantity": 1, "modifiers": [self.cheese.id]}])
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["error"], 'Paneer Tikka: please choose an option for "Spice level".')
+        self.assertFalse(Order.objects.filter(items__isnull=False).exists())
 
     def test_an_extra_from_another_restaurant_is_refused(self):
         other_tenant = Tenant.objects.create(name="Other Tenant", slug="other-tenant")

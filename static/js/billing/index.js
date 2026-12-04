@@ -41,7 +41,7 @@ const csrf = () => csrfToken();
 // order saved offline), the screen redraws from it.
 const cart = createCart({ onChange: () => render() });
 const screen = createScreen({ mode });
-const menu = createMenu({ modifiersUrl: data.modifiers ? urls.item_modifiers : null });
+const menu = createMenu({ options: data.options });
 const printer = createPrinter({
   platform, urls, csrf, stationPrinterIp: data.station_printer_ip || "", outletId: outlet.id,
 });
@@ -67,7 +67,8 @@ function render() {
   screen.renderCart(cart, applied);
   screen.renderParcel(parcel, parcelCharge);
   screen.renderTotals(totals, { gstInclusive: !!outlet.inclusive });
-  if (mode === "token") menu.syncBadges(cart);
+  screen.renderFab(cart.count, totals.roundedTotal);
+  menu.syncBadges(cart);           // how many of each dish, on its card
 }
 
 const parcel = createParcel({
@@ -174,16 +175,36 @@ async function printReceipt(orderId) {
 
 delegate(document.body, {
   "menu.category": (el) => menu.scrollToCategory(el.dataset.target, el),
+  // The token counter adds a tapped dish at once, unless the dish offers
+  // options: then its sheet asks (a required size used to be skipped).
   "menu.pick": (el) => {
     const dish = menu.dishFrom(el);
-    if (mode === "token") {
+    if (mode === "token" && !menu.hasOptions(dish.id)) {
       cart.add(dish, { mergeBy: "dish" });
       menu.flashCard(dish.id);
     } else {
       menu.openSheet(dish);
     }
   },
+  // The + on a dine-in card: one more of the dish as it comes, no sheet. Only
+  // a dish without options has a + (orders/templates/orders/billing.html).
+  "menu.quick": (el) => {
+    const card = el.closest(".menu-card");
+    if (!card) return;
+    const dish = menu.dishFrom(card);
+    if (menu.hasOptions(dish.id)) {
+      menu.openSheet(dish);
+      return;
+    }
+    cart.add(dish);
+    menu.flashCard(dish.id);
+  },
   "menu.add": () => {
+    const problem = menu.sheetProblem();
+    if (problem) {
+      menu.showProblem(problem);
+      return;
+    }
     const dish = menu.readSheet();
     if (!dish) return;
     cart.add(dish);

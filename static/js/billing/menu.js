@@ -1,11 +1,21 @@
 /*
  * The menu side of a billing screen: the category list, the search box,
- * the item sheet with its modifiers, and the counter's one-tap add.
+ * the dish sheet with its options (modifiers), and the badges of the
+ * one-tap adds (the token counter's tap, the dine-in screen's +).
+ *
+ * The page carries every dish's options (page_data.options, from
+ * menu/services/dish_options.py screen_options): { groups: {id: group},
+ * dishes: {dish id: [group id, ...]} }. The sheet shows them as it opens,
+ * with no request, so offline too; a dish with options must open the
+ * sheet. A required group is kept here as the server keeps it: the sheet
+ * names the group still to pick.
  */
 import { rupees } from "../core/money.js";
 import { esc } from "../order_edit.js";
 
-export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => fetch(...a), win = globalThis }) {
+const NO_OPTIONS = { groups: {}, dishes: {} };
+
+export function createMenu({ doc = document, options = NO_OPTIONS, win = globalThis }) {
   let selected = null;
   let modal = null;
   let opening = false;          // the sheet is still sliding in
@@ -81,8 +91,18 @@ export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => f
     };
   }
 
+  /* The groups a dish offers, in the order the sheet shows them. */
+  function groupsOf(id) {
+    return (options.dishes[id] || []).map((groupId) => options.groups[groupId]).filter(Boolean);
+  }
+
+  /* A dish with options opens its sheet; any other can be added at once. */
+  const hasOptions = (id) => groupsOf(id).length > 0;
+
+  /* A dish with nothing to pick shows nothing here (it said "No modifiers
+     available." on every plain dish until 4 Dec 2026). */
   function modifierHtml(groups) {
-    if (!groups || !groups.length) return "<p class='text-center text-muted py-2 small'>No modifiers available.</p>";
+    if (!groups || !groups.length) return "";
     return groups.map((g) => {
       const type = g.max_select === 1 ? "radio" : "checkbox";
       const inputName = "mod_" + String(g.group_name).replace(/\s+/g, "");
@@ -95,7 +115,7 @@ export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => f
             <span>${esc(m.name)}</span>${Number(m.price) > 0 ? `<span class="text-muted">+${esc(rupees(m.price))}</span>` : ""}
           </label>
         </div>`).join("");
-      return `<div class="mb-3" data-group="${esc(g.group_name)}" data-max="${esc(g.max_select)}">
+      return `<div class="mb-3 modifier-group" data-group="${esc(g.group_name)}" data-max="${esc(g.max_select)}" data-required="${g.is_required ? "1" : "0"}">
         <label class="form-label fw-bold text-uppercase modifier-group-label">
           ${esc(g.group_name)} ${g.is_required ? '<span class="text-danger">*</span>' : ""}<span class="modifier-hint">${hint}</span>
         </label>${inputs}</div>`;
@@ -121,20 +141,8 @@ export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => f
     const takeaway = el("itemTakeaway");
     if (note) note.value = "";
     if (takeaway) takeaway.checked = false;
-    if (modifiersUrl) {
-      container.innerHTML = "<p class='text-center text-muted py-3'>Checking for modifiers...</p>";
-      fetchFn(modifiersUrl.replace("/0/", "/" + dish.id + "/"))
-        .then((r) => r.json())
-        .then((data) => {
-          if (selected === dish) container.innerHTML = modifierHtml(data.groups);
-        })
-        .catch(() => {
-          if (selected === dish) container.innerHTML = "";
-        });
-    } else {
-      // The restaurant has no modifiers feature: nothing to ask the server.
-      container.innerHTML = "";
-    }
+    showProblem("");
+    container.innerHTML = modifierHtml(groupsOf(dish.id));
     modal = win.bootstrap.Modal.getOrCreateInstance(modalEl);
     if (!modalEl.classList.contains("show")) {
       opening = true;
@@ -146,6 +154,23 @@ export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => f
       }, { once: true });
     }
     modal.show();
+  }
+
+  /* Why the sheet cannot add its dish yet, in words for the cashier, or ""
+     when it can: a required group has no pick (the server refuses that
+     dish too). */
+  function sheetProblem() {
+    if (!selected) return "";
+    const missing = Array.from(doc.querySelectorAll('#modifierContainer .modifier-group[data-required="1"]'))
+      .find((group) => !group.querySelector(".modifier-check:checked"));
+    return missing ? `Please choose an option for "${missing.dataset.group}".` : "";
+  }
+
+  function showProblem(text) {
+    const box = el("sheetProblem");
+    if (!box) return;
+    box.textContent = text;
+    box.hidden = !text;
   }
 
   /* What the sheet says: the dish with its note, modifiers and price. */
@@ -208,7 +233,7 @@ export function createMenu({ doc = document, modifiersUrl, fetchFn = (...a) => f
   }
 
   return {
-    dishFrom, scrollToCategory, activateFirstCategory, filter,
-    openSheet, readSheet, closeSheet, enforceLimit, flashCard, syncBadges,
+    dishFrom, hasOptions, scrollToCategory, activateFirstCategory, filter,
+    openSheet, readSheet, sheetProblem, showProblem, closeSheet, enforceLimit, flashCard, syncBadges,
   };
 }

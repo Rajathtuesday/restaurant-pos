@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from core.decorators import tenant_required, feature_required, role_required
 from core.offline_copy import keep_offline
 from menu.models import MenuItem, MenuItemModifierGroup, ModifierGroup, Modifier
+from menu.services.dish_options import group_data, offered_groups
 from inventory.models import InventoryItem, ModifierRecipe
 from inventory.recipe_service import RecipeUnitMismatchError, upsert_modifier_recipe
 
@@ -46,27 +47,13 @@ def modifier_management(request):
 @tenant_required
 @feature_required("modifiers")
 def menu_item_modifiers(request, item_id):
+    """A dish's options, by the one rule the order service also keeps
+    (menu/services/dish_options.py). The billing screens asked for these on
+    every tap until 4 Dec 2026; they now carry every dish's options in the
+    page (screen_options). Kept for one release, for a till still running
+    the older script; remove it after that."""
     item   = get_object_or_404(MenuItem, id=item_id, tenant=request.user.tenant, outlet=request.user.outlet)
-    groups = (
-        MenuItemModifierGroup.objects
-        .filter(menu_item=item)
-        .select_related("modifier_group")
-        .prefetch_related("modifier_group__modifiers")
-    )
-    data = []
-    for g in groups:
-        group = g.modifier_group
-        data.append({
-            "group_name":  group.name,
-            "is_required": group.is_required,
-            "max_select":  group.max_select,
-            "modifiers": [
-                {"id": m.id, "name": m.name, "price": float(m.price)}
-                for m in group.modifiers.filter(is_active=True)
-            ],
-        })
-    # Billing asks for these when a dish is tapped; kept by the service
-    # worker, a dish with options can still be added offline.
+    data = [group_data(group, options) for group, options in offered_groups(item, feature_on=True)]
     return keep_offline(JsonResponse({"groups": data}))
 
 

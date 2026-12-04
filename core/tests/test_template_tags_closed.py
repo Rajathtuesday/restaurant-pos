@@ -54,6 +54,25 @@ def unclosed_tags(text):
             for m in OPEN_INTO_NEXT.finditer(text)]
 
 
+def comments_left_open(text):
+    """[line] for each {# ... #} comment that does not close on its own line.
+
+    Django ends a {# #} comment at the end of its line: one written over
+    several lines is not a comment, and its words are printed on the page.
+    (4 Dec 2026: a note over the phone cart's foot showed above Total.) A
+    comment over several lines is {% comment %} ... {% endcomment %}."""
+    found = []
+    for number, line in enumerate(text.split("\n"), start=1):
+        at = line.find("{#")
+        while at != -1:
+            end = line.find("#}", at + 2)
+            if end == -1:
+                found.append(number)
+                break
+            at = line.find("{#", end + 2)
+    return found
+
+
 class TemplateTagsClosedTest(SimpleTestCase):
 
     def test_the_check_sees_the_mistake_and_nothing_else(self):
@@ -74,3 +93,17 @@ class TemplateTagsClosedTest(SimpleTestCase):
             for line, near in unclosed_tags(path.read_text(encoding="utf-8", errors="ignore")):
                 found.append(f"{rel.as_posix()}:{line}  {near}")
         self.assertEqual(found, [], "a tag is not closed before the next one opens:\n" + "\n".join(found))
+
+    def test_the_comment_check_sees_one_over_two_lines(self):
+        self.assertEqual(comments_left_open("<p>\n  {# one line #} {# and one #}\n  {# two\n  lines #}\n</p>"), [3])
+
+    def test_no_template_comment_spans_lines(self):
+        found = []
+        for path in sorted(BASE.rglob("*.html")):
+            rel = path.relative_to(BASE)
+            if any(part in SKIP_PARTS for part in rel.parts[:-1]):
+                continue
+            for line in comments_left_open(path.read_text(encoding="utf-8", errors="ignore")):
+                found.append(f"{rel.as_posix()}:{line}")
+        self.assertEqual(found, [], "a {# #} comment over several lines is printed on the page "
+                                    "(use {% comment %}):\n" + "\n".join(found))

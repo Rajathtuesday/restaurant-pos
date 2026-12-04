@@ -7,6 +7,26 @@ the source of truth.
 
 ---
 
+## 2026-12-04: The order screens on a phone, and a dish's options kept everywhere
+
+An outside review of the phone order flow, checked on the live demo and measured here at 320 x 622, 360 x 740 and 390 x 844 (plan: `md_files/rasova_mobile_fix_plan_2026-12-04.md`). His decisions: a "+" on each card (D1, the freeze lifted for it on 4 Dec), the server refuses a dish missing a required pick, staff too (D2), phone density is a fix (D3), the empty bar reads "View Order" (D4).
+
+### Fixed
+- **Bill and Clear are always on screen on a phone** (`orders/templates/orders/billing.html`, `static/css/billing_parts.css`). They were the last thing in the dine-in cart's scrolling list, under the pinned Total and Dispatch: hidden at 320 x 622 with one dish and on every phone from about four. The cart's foot now holds the total, the main button and the small actions; the dishes and the breakdown scroll above it. The counter (pay and print at once) had no Clear on a phone or a laptop: it has one now. The token counter's foot carried the whole breakdown, 315 px of a 622 px phone, leaving the dishes 185 px; its foot is 165 px.
+- **More dishes per phone screen** (`static/css/billing.css`): a card is one row (name and price, the + beside them), compact type below 576 px. Dishes fully on screen at 320 / 360 / 390: 2 / 3 / 4 before, 6 / 8 / 10 now.
+- **A "+" on each dine-in card adds one at once** (D1); tapping the card still opens the sheet for a note or Pack as Takeaway. A dish with options has no +: it always asks. Cards show how many are in the cart, as the token counter's did.
+- **The floating bar says what is in the cart**: "View Order · 3 items · ₹450", and "View Order" when empty (it said "View Order (₹0)"), on both screens.
+- **The dish sheet**: a plain dish no longer says "No modifiers available."; the "Pack as Takeaway" row is 48 px tall and a tap anywhere on it ticks the box (it was 19 px); the sheet is one shared piece for both screens (`orders/templates/orders/_dish_sheet.html`).
+- **A required option is required, for staff and guests** (`menu/services/dish_options.py`, D2). A group marked "Pick 1, required" showed a red * but Add to Order went through with nothing picked; the token counter's one tap skipped the sheet; the server never looked at is_required or max_select, and took any option of the restaurant's, offered by that dish or not. The sheet now names the group still to pick ('Please choose an option for "Size".') and stays open; the token counter opens the sheet for a dish with options; the order service refuses a missing required pick, too many picks in a group, an option picked twice, and an option the dish does not offer, in words.
+- **One rule for a dish's options on every screen**: the staff sheet, the cards, the token counter, the guest QR menu and the order service all read `dish_options.py`. Switched-off groups and groups with nothing to pick are not shown anywhere (the staff sheet and the QR menu showed switched-off groups).
+- **A dish's options work offline**: the order screens carry every dish's options in the page (`page_data.options`), so the sheet shows them as it opens, with no request per tap. It used to ask the server on every tap: offline, a dish never opened before showed no options and went to the kitchen without its size. The item-modifiers address stays one release for a till still running the older script.
+
+### Tests
+- New, each failing on the old code: `orders/tests/test_billing_phone.py` (14 browser tests: the foot at three phone sizes on dine-in, counter and token, dishes per screen, the bar's words, the sheet, the takeaway row, a required size, the token counter's sheet, the +, the sheet with the connection down), `orders/tests/test_dish_options.py` (20: the rule, the order service for staff and guests, the create-order answer, every screen showing the same options, the page map), 4 in `static/js/tests/billing.test.mjs`.
+- New lasting walk: `orders/tests/test_phone_walk.py`, a pub's night on each phone size (a dish with options, a note and takeaway, the cart, Dispatch, the Active tab, Bill, the Bill and Pay screen with split, cash then UPI, paid, back to the floor) and the kitchen on a tablet both ways up. Every press is a tap a thumb can reach; every control on each screen is checked reachable. It found nothing broken.
+- New guard: `core/tests/test_template_tags_closed.py` refuses a `{# #}` comment written over several lines, which Django prints on the page. The screenshots caught two of mine above the phone cart's foot before anything shipped.
+- Changed on purpose: tests that wrote a dosa with a duplicate option, an option of an unlinked group or no required pick (`test_cart_limits`, `test_critical`, `test_qr_modifiers`), now meet the rule with their purpose kept; the bar's words in `test_billing_browser`.
+
 ## 2026-12-03: What two outside reviews and the live check found, fixed
 
 Two outside reviews of the public demo and the 2 Dec live check, checked one claim at a time (plan: `md_files/rasova_review_fix_plan_2026-12-02.md`). His decisions: Clear asks first (D2), the database refuses duplicate table names (D3), no print chip on the demo (D4), same-time comparison (D5), and Bump as a choice per outlet (D1, the freeze lifted for it on 3 Dec).

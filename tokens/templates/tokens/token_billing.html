@@ -243,10 +243,9 @@
 
 <!-- MOBILE: Floating cart button -->
 <button class="fab-cart" data-bs-toggle="offcanvas" data-bs-target="#mobileCartOffcanvas" id="fabCart">
-    <span id="fabBadge" class="fab-badge">0</span>
     <span class="fab-label">
         <i class="bi bi-bag me-1"></i>
-        View Order &nbsp;·&nbsp; <span class="view-total">₹0</span>
+        <span class="fab-words">View Order</span>
     </span>
 </button>
 
@@ -293,6 +292,35 @@
             </div>
 
             <div id="cartItemsContainerMobile"></div>
+
+            {% comment %}
+              What is read or filled scrolls with the dishes; the foot below keeps only
+              what finishes the order (4 Dec 2026: the foot held all of it, 315 px of a
+              622 px phone, and left the dishes 185 px).
+            {% endcomment %}
+            <div class="cart-page-breakdown">
+                {% if 'loyalty_points' in tenant_features %}
+                <div class="loyalty-field">
+                    <label class="loyalty-label" for="loyaltyPhoneMobile">Customer Phone (for points)</label>
+                    <input type="tel" id="loyaltyPhoneMobile" placeholder="10-digit number" class="loyalty-input" maxlength="10" inputmode="numeric">
+                </div>
+                {% endif %}
+                <div class="summary-row"><span>Subtotal</span><span class="view-subtotal">₹0</span></div>
+                <div class="summary-row is-hidden"><span>Offers</span><span class="view-offers">₹0</span></div>
+                {% if request.user.outlet.collects_gst %}
+                <div class="summary-row"><span>GST</span><span class="view-gst">₹0</span></div>
+                {% endif %}
+                <div class="summary-row vat-row is-hidden"><span>{% if request.user.outlet.vat_inclusive %}VAT on liquor (incl.){% else %}VAT on liquor{% endif %}</span><span class="view-vat">₹0</span></div>
+                {% if page_data.parcelOffered %}
+                <div class="summary-row parcel-row is-hidden">
+                    <span>Parcel Charge</span><span></span>
+                </div>
+                <button type="button" class="parcel-btn" data-action="parcel.toggle">
+                    <i class="bi bi-bag"></i>
+                    <span class="parcel-btn-text">{{ page_data.parcelOffer }}</span>
+                </button>
+                {% endif %}
+            </div>
         </div>
 
         <div class="context-body flex-grow-1 d-none active-orders-view" id="activeOrdersViewMobile">
@@ -329,31 +357,10 @@
             </div>
         </div>
 
-        <!-- Cart summary pinned at bottom of offcanvas -->
-        <div class="cart-summary" id="cartSummaryBlockMobile">
-            {% if 'loyalty_points' in tenant_features %}
-            <div class="loyalty-field">
-                <label class="loyalty-label">Customer Phone (for points)</label>
-                <input type="tel" id="loyaltyPhoneMobile" placeholder="10-digit number" class="loyalty-input" maxlength="10" inputmode="numeric">
-            </div>
-            {% endif %}
-            <div class="summary-row"><span>Subtotal</span><span class="view-subtotal">₹0</span></div>
-            <div class="summary-row is-hidden"><span>Offers</span><span class="view-offers">₹0</span></div>
-            {% if request.user.outlet.collects_gst %}
-            <div class="summary-row"><span>GST</span><span class="view-gst">₹0</span></div>
-            {% endif %}
-            <div class="summary-row vat-row is-hidden"><span>{% if request.user.outlet.vat_inclusive %}VAT on liquor (incl.){% else %}VAT on liquor{% endif %}</span><span class="view-vat">₹0</span></div>
-            {% if page_data.parcelOffered %}
-            <div class="summary-row parcel-row is-hidden">
-                <span>Parcel Charge</span><span></span>
-            </div>
-            <button type="button" class="parcel-btn" data-action="parcel.toggle">
-                <i class="bi bi-bag"></i>
-                <span class="parcel-btn-text">{{ page_data.parcelOffer }}</span>
-            </button>
-            {% endif %}
+        <!-- The foot, pinned: the total, Checkout and Clear Order, always on screen -->
+        <div class="cart-summary cart-foot" id="cartSummaryBlockMobile">
             <div class="summary-total"><span>Total</span><span class="view-total">₹0</span></div>
-            <button type="button" class="btn-checkout send-btn mb-2" data-action="order.submit">
+            <button type="button" class="btn-checkout send-btn" data-action="order.submit">
                 Checkout <i class="bi bi-arrow-right ms-1"></i>
             </button>
             <button type="button" class="btn-clear" data-action="cart.clear">Clear Order</button>
@@ -361,31 +368,8 @@
     </div>
 </div>
 
-<!-- Item detail modal -->
-<div class="modal fade" id="itemModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title" id="modalItemName">Item</h5>
-            </div>
-            <div class="modal-body">
-                <div id="modifierContainer"></div>
-                <p class="text-muted text-uppercase mt-3 sheet-label">Special Instructions</p>
-                <textarea id="itemNote" class="form-control-minimal" rows="2" placeholder="Dietary requirements or prep notes..."></textarea>
-                <div class="form-check mt-3">
-                    <input class="form-check-input" type="checkbox" id="itemTakeaway">
-                    <label class="form-check-label text-uppercase sheet-label" for="itemTakeaway">
-                        Pack as Takeaway
-                    </label>
-                </div>
-            </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn-luxury btn-quiet" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn-luxury btn-accent" data-action="menu.add">Add to Order</button>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- The dish sheet, the same one the dine-in screen opens -->
+{% include "orders/_dish_sheet.html" with add_class="btn-accent" %}
 {% endblock %}
 
 {% block extra_js %}

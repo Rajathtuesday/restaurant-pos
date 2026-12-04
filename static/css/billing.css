@@ -51,7 +51,10 @@
 .search-box:focus { border-color: var(--accent-gold); }
 .menu-section-title { font-size: 1.5rem; margin-bottom: 1.5rem; color: var(--text-main); padding-top: 1rem; }
 
-.menu-card { background: transparent; border: 1px solid var(--border-color); border-radius: 0; padding: 1.25rem; cursor: pointer; transition: var(--transition-smooth); height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+/* A card: the name and price on the left, the + on the right (a dish with
+   options has no +; tapping the card opens its sheet). */
+.menu-card { background: transparent; border: 1px solid var(--border-color); border-radius: 0; padding: 1.25rem; cursor: pointer; transition: var(--transition-smooth); height: 100%; display: flex; align-items: center; gap: 0.75rem; }
+.menu-card-text { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; }
 @media (hover: hover) { .menu-card:hover { border-color: var(--accent-gold); background: var(--panel-bg); transform: translateY(-2px); } }
 .item-name { font-family: 'DM Serif Display', serif; font-size: 1.05rem; color: var(--text-main); margin-bottom: 0.5rem; line-height: 1.2; }
 .item-price { font-size: 0.9rem; color: var(--gold-text); font-weight: 500; letter-spacing: 1px; }
@@ -140,7 +143,6 @@
 .mobile-cart-page.show { transform: translateX(0); visibility: visible; }
 .mobile-cart-page-body { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
 .mobile-cart-page .context-body { overflow-y: visible; flex-grow: 0; }
-.cart-page-breakdown { border-top: 1px dashed var(--border-color); margin-top: 1rem; padding-top: 1rem; }
 #cartSummaryBlockMobile { flex-shrink: 0; }
 
 /* The toast sizes to its words and stays 20 px in from the right. Its own
@@ -165,6 +167,17 @@
   .menu-area { padding: 1.5rem 1rem; overflow-y: visible; }
   .pos-header { padding: 0.85rem 1rem; }
   body { overflow-x: hidden; overflow-y: auto; }
+}
+/* A phone: two compact columns, less space above the first dish. At
+   320 x 622 one dish fitted on the screen, the first starting 462 px down
+   (4 Dec 2026). */
+@media (max-width: 575.98px) {
+  .menu-area { padding: 1rem 0.75rem; }
+  .search-box { margin-bottom: 0.75rem; padding: 0.6rem 0; }
+  .menu-section-title { font-size: 1.15rem; margin-bottom: 0.6rem; padding-top: 0.5rem; }
+  .menu-card { padding: 0.6rem 0.6rem 0.6rem 0.75rem; gap: 0.4rem; }
+  .menu-card .item-name { font-size: 0.95rem; margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+  .menu-card .item-price { font-size: 0.85rem; letter-spacing: 0.5px; }
 }
 @media (max-width: 480px) {
   .brand-title { font-size: 1.05rem; }

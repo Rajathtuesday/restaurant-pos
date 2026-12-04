@@ -197,25 +197,8 @@ html.large-text .qty-value   { font-size: 1rem    !important; }
 @media (hover: hover) {
     .menu-card:hover { border-color: var(--accent-gold); background: rgba(197,160,89,0.04); }
 }
-/* Cart badge: shows how many of this item are in cart */
-.menu-card .cart-badge {
-    position: absolute;
-    top: -8px; right: -8px;
-    background: var(--accent-gold);
-    color: #000;
-    font-size: 0.75rem;
-    font-weight: 900;
-    width: 22px; height: 22px;
-    border-radius: 50%;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-    z-index: 2;
-}
-.menu-card.in-cart { border-color: rgba(197,160,89,0.5); }
-.menu-card.in-cart .cart-badge { display: flex; }
+/* The cart badge on a card (how many are in the cart) is in billing_parts.css,
+   shared with the dine-in screen since 4 Dec 2026. */
 .item-name {
     font-size: 1rem;
     font-weight: 600;
@@ -550,7 +533,6 @@ html.large-text .qty-value   { font-size: 1rem    !important; }
   letter-spacing: 1.5px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center;
   justify-content: center; gap: 0.5rem; font-family: inherit;
 }
-.fab-badge { display: none; background: #fff; color: var(--gold-text); font-size: 0.75rem; font-weight: 700; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; flex-shrink: 0; }
 .fab-label { flex: 1; text-align: center; }
 .offcanvas.offcanvas-cart { width: min(380px, 100vw); }
 .cart-row-main { padding-right: 8px; }

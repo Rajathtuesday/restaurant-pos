@@ -4,7 +4,8 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 
 from orders.models import Order, OrderItem, OrderItemModifier
-from menu.models import MenuItem, Modifier
+from menu.models import MenuItem
+from menu.services.dish_options import PickRefused, checked_picks
 
 from orders.services.discount_policy import check_within_limit, read_discount, read_reason
 from orders.exceptions import OrderError, CartError, MenuItemError, ModifierError
@@ -153,6 +154,13 @@ def add_items_to_order(user, order, cart_items, tenant=None, outlet=None):
             raise CartError(f"A dish can have at most {MAX_MODIFIERS_PER_LINE} modifiers.")
         if any(isinstance(mod_id, bool) or not str(mod_id).isdigit() for mod_id in modifier_ids):
             raise ModifierError("Modifier not found or access denied.")
+        # Each pick an option this dish offers, every required group picked,
+        # no group over its limit: one rule for staff and guests
+        # (menu/services/dish_options.py).
+        try:
+            modifiers = checked_picks(menu_item, modifier_ids)
+        except PickRefused as refused:
+            raise ModifierError(str(refused))
 
         # -------------------------------------------------
         # INVENTORY CHECK: warn-only by design (see check_inventory_availability's
@@ -236,18 +244,10 @@ def add_items_to_order(user, order, cart_items, tenant=None, outlet=None):
         modifier_total = Decimal("0")
         modifier_names = []
 
-        for mod_id in modifier_ids:
-
-            # SECURITY: filter via ModifierGroup's tenant/outlet
-            modifier = Modifier.objects.filter(
-                id=mod_id,
-                group__tenant=t,
-                group__outlet=o
-            ).first()
-
-            if not modifier:
-                raise ModifierError("Modifier not found or access denied.")
-
+        for modifier in modifiers:
+            # checked_picks() read them through the dish, which this order's
+            # tenant and outlet own (the MenuItem lookup above): an option of
+            # another restaurant's, or of another dish, never gets here.
             OrderItemModifier.objects.create(
                 order_item=order_item,
                 modifier=modifier,

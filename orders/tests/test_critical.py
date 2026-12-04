@@ -137,9 +137,14 @@ class ModifierTenantIsolationTest(TestCase):
             "modifiers": [self.mod_b.id],  # ← attacker injects B's modifier
             "note": ""
         }]
-        with self.assertRaises(Exception) as ctx:
+        from orders.exceptions import ModifierError
+        from orders.models import OrderItemModifier
+        with self.assertRaises(ModifierError) as ctx:
             add_items_to_order(self.user_a, order, cart)
-        self.assertIn("denied", str(ctx.exception).lower())
+        # Refused as an option the dish does not offer (menu/services/dish_options.py),
+        # in words that say nothing of the other restaurant.
+        self.assertIn("not offered", str(ctx.exception).lower())
+        self.assertFalse(OrderItemModifier.objects.exists())
 
 
 # ─────────────────────────────────────────────

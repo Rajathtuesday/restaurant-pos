@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createMenu } from "../billing/menu.js";
+import { createScreen } from "../billing/ui.js";
 
 import { createCart } from "../billing/cart.js";
 import { createCounter } from "../billing/counter.js";
@@ -758,7 +759,7 @@ test("the dish sheet's note is only what was typed; the modifiers go as ids and 
     querySelectorAll: (sel) => (sel === ".modifier-check:checked" ? checked : []),
   };
   const win = { bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {}, hide() {} }) } } };
-  const menu = createMenu({ doc, modifiersUrl: null, win });
+  const menu = createMenu({ doc, win });
   menu.openSheet({ id: 25, name: "Chicken Wings", price: 420, gst_percentage: 5 });
   els.itemNote.value = "  no onion ";
   const line = menu.readSheet();
@@ -774,4 +775,90 @@ test("billing's Active tab marks a dish that leaves packed, at a table and at th
     assert.equal((html.match(/class="parcel-tag"/g) || []).length, 1);
     assert.match(html, /Fries<span class="parcel-tag">Parcel<\/span>/);
   }
+});
+
+/* ---- the phone's floating bar and the dish sheet (4 Dec 2026) ------------- */
+
+test("the floating bar says what is in the cart, and never a zero", () => {
+  // It said "View Order (₹0)" with nothing in the cart.
+  const words = [{ textContent: "" }, { textContent: "" }];
+  const doc = { getElementById: () => null, querySelectorAll: (sel) => (sel === ".fab-words" ? words : []) };
+  const screen = createScreen({ doc, mode: "dine_in" });
+  screen.renderFab(0, 0);
+  assert.deepEqual(words.map((w) => w.textContent), ["View Order", "View Order"]);
+  screen.renderFab(1, 30);
+  assert.equal(words[0].textContent, "View Order · 1 item · ₹30");
+  screen.renderFab(3, 450.5);
+  assert.equal(words[1].textContent, "View Order · 3 items · ₹450.50");
+});
+
+/* A sheet over fake elements, with the page's options map. */
+function sheetRig(options) {
+  const els = {
+    itemModal: { classList: { contains: () => true }, addEventListener() {} },
+    modalItemName: {}, modifierContainer: { innerHTML: "x" }, itemNote: { value: "" }, itemTakeaway: { checked: false },
+    sheetProblem: { textContent: "", hidden: true },
+  };
+  let groups = [];
+  const doc = {
+    getElementById: (id) => els[id],
+    querySelectorAll: (sel) => (sel.includes('data-required="1"') ? groups : []),
+  };
+  const win = { bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {}, hide() {} }) } } };
+  const fetches = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (...a) => { fetches.push(a); return Promise.reject(new TypeError("offline")); };
+  const menu = createMenu({ doc, options, win });
+  return { menu, els, fetches, setRequired: (g) => { groups = g; }, done: () => { globalThis.fetch = realFetch; } };
+}
+
+const DOSA_OPTIONS = {
+  groups: {
+    7: { group_id: 7, group_name: "Size", is_required: true, max_select: 1,
+         modifiers: [{ id: 70, name: "Large", price: 40 }, { id: 71, name: "Small", price: 0 }] },
+    8: { group_id: 8, group_name: "Extras", is_required: false, max_select: 2,
+         modifiers: [{ id: 80, name: "Ghee", price: 20 }] },
+  },
+  dishes: { 5: [7, 8] },
+};
+
+test("the sheet shows a dish's options from the page, asking nothing, offline too", () => {
+  // It asked the server on every tap: offline, a dish never opened before
+  // showed no options and went to the kitchen without its size.
+  const { menu, els, fetches, done } = sheetRig(DOSA_OPTIONS);
+  menu.openSheet({ id: 5, name: "Masala Dosa", price: 120 });
+  const html = els.modifierContainer.innerHTML;
+  assert.match(html, /data-group="Size" data-max="1" data-required="1"/);
+  assert.match(html, /type="radio"[^>]*id="mod_70"/);
+  assert.match(html, /data-group="Extras" data-max="2" data-required="0"/);
+  assert.ok(html.indexOf("Size") < html.indexOf("Extras"), "the groups keep the page's order");
+  assert.deepEqual(fetches, []);
+
+  menu.openSheet({ id: 6, name: "Idli", price: 50 });
+  assert.equal(els.modifierContainer.innerHTML, "", "a plain dish says nothing (it said No modifiers available.)");
+  assert.deepEqual(fetches, []);
+  done();
+});
+
+test("a dish with options must open its sheet; any other can be added at once", () => {
+  const { menu, done } = sheetRig(DOSA_OPTIONS);
+  assert.equal(menu.hasOptions(5), true);
+  assert.equal(menu.hasOptions(6), false);
+  assert.equal(createMenu({ doc: {}, win: {} }).hasOptions(5), false, "no options map: nothing to ask");
+  done();
+});
+
+test("Add to Order names the required group still to pick", () => {
+  const { menu, els, setRequired, done } = sheetRig(DOSA_OPTIONS);
+  menu.openSheet({ id: 5, name: "Masala Dosa", price: 120 });
+  const size = { dataset: { group: "Size" }, picked: null, querySelector() { return this.picked; } };
+  setRequired([size]);
+  assert.equal(menu.sheetProblem(), 'Please choose an option for "Size".');
+  menu.showProblem(menu.sheetProblem());
+  assert.deepEqual([els.sheetProblem.textContent, els.sheetProblem.hidden], ['Please choose an option for "Size".', false]);
+  size.picked = {};
+  assert.equal(menu.sheetProblem(), "");
+  menu.openSheet({ id: 5, name: "Masala Dosa", price: 120 });
+  assert.equal(els.sheetProblem.hidden, true, "a sheet opens without the last dish's words");
+  done();
 });

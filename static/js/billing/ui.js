@@ -50,11 +50,17 @@ export function createScreen({ doc = document, win = globalThis, mode }) {
         const c = el(id);
         if (c) c.innerHTML = html;
       });
-      const badge = el("fabBadge");
-      if (badge) {
-        badge.textContent = cart.count;
-        badge.style.display = cart.count ? "flex" : "none";
-      }
+    },
+
+    /* The phone's floating bar, the same words on both screens:
+       "View Order · 2 items · ₹462", or "View Order" with an empty cart. It
+       said "View Order (₹0)" on the dine-in screen. It stays on screen when
+       the cart is empty: the Active tab is behind it. */
+    renderFab(count, total) {
+      const words = count
+        ? `View Order · ${count} ${count === 1 ? "item" : "items"} · ${money(total)}`
+        : "View Order";
+      all(".fab-words").forEach((e) => { e.textContent = words; });
     },
 
     renderTotals(t, { gstInclusive }) {

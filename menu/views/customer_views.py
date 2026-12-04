@@ -7,7 +7,9 @@ from django_ratelimit.decorators import ratelimit
 
 from core.ratelimit_keys import guest_by_table_token, guest_by_url_token
 
+from core.features import has_feature
 from menu.models import MenuCategory
+from menu.services.dish_options import offered_groups
 from orders.models import Table
 from waiter.models import WaiterCall
 from offers.services import page_offers
@@ -87,22 +89,20 @@ def _build_modifier_data(categories):
     an object and ADD threw for any dish whose id was below the string's length.
     """
     data = {}
+    feature_on = None
     for cat in categories:
         for item in cat.items.all():
-            groups = []
-            for img in item.modifier_groups.all():
-                mg = img.modifier_group
-                mods = [
-                    {"id": m.id, "name": m.name, "price": float(m.price)}
-                    for m in mg.modifiers.all() if m.is_active
-                ]
-                if mods:
-                    groups.append({
-                        "id": mg.id, "name": mg.name,
-                        "is_required": mg.is_required,
-                        "max_select": mg.max_select,
-                        "modifiers": mods,
-                    })
+            if feature_on is None:
+                feature_on = has_feature(item.tenant, "modifiers")
+            # The one rule the order service keeps too
+            # (menu/services/dish_options.py): a switched-off group is not
+            # shown (it used to be), nor one with nothing to pick.
+            groups = [{
+                "id": mg.id, "name": mg.name,
+                "is_required": mg.is_required,
+                "max_select": mg.max_select,
+                "modifiers": [{"id": m.id, "name": m.name, "price": float(m.price)} for m in options],
+            } for mg, options in offered_groups(item, feature_on=feature_on)]
             if groups:
                 data[str(item.id)] = groups
     return data

@@ -19,7 +19,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from menu.models import MenuCategory, MenuItem, Modifier, ModifierGroup
+from menu.models import MenuCategory, MenuItem, MenuItemModifierGroup, Modifier, ModifierGroup
 from orders.models import Order, OrderItem, Table
 from tenants.models import Tenant, Outlet
 
@@ -108,9 +108,14 @@ class StaffLimitsTest(_Base):
         self.assertRefused(self.staff([self.line()] * 101), "A cart can have at most 100 lines.")
 
     def test_a_modifier_still_works(self):
-        group = ModifierGroup.objects.create(tenant=self.tenant, outlet=self.outlet, name="Extras")
+        # Two options the dish offers, one id sent as text. (The same option
+        # twice, or one the dish does not offer, is refused since 4 Dec 2026:
+        # orders/tests/test_dish_options.py.)
+        group = ModifierGroup.objects.create(tenant=self.tenant, outlet=self.outlet, name="Extras", max_select=2)
+        MenuItemModifierGroup.objects.create(menu_item=self.item, modifier_group=group)
         ghee = Modifier.objects.create(group=group, name="Ghee", price=Decimal("20.00"))
-        resp = self.staff([self.line(quantity=2, modifiers=[ghee.id, str(ghee.id)])])
+        onion = Modifier.objects.create(group=group, name="Onion", price=Decimal("20.00"))
+        resp = self.staff([self.line(quantity=2, modifiers=[ghee.id, str(onion.id)])])
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(OrderItem.objects.get().total_price, Decimal("260.00"))
 

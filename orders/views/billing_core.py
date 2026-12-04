@@ -45,7 +45,6 @@ BILLING_URLS = {
     "approve_item": ("approve-item", True),
     "refuse_item": ("refuse-item", True),
     "cancel_item": ("cancel-item", True),
-    "item_modifiers": ("menu_item_modifiers", True),
 }
 
 
@@ -55,12 +54,13 @@ def billing_page_data(outlet, mode, station_printer_ip="", order_id=None):
 
     mode: "dine_in" (tables, dispatch to the kitchen), "counter" (pay and
     print the slip in one go) or "token" (the token counter)."""
-    from core.features import has_feature
+    from menu.services.dish_options import screen_options
     return {
         "mode": mode,
-        # Without the feature the item-modifiers address answers 403, so
-        # the screen is told not to ask on every dish tap.
-        "modifiers": has_feature(outlet.tenant, "modifiers"),
+        # Every dish's options, in the page: the sheet shows them as it
+        # opens, with no request and offline too; a dish not in
+        # options.dishes is added at once by the + and the token tap.
+        "options": screen_options(outlet),
         "urls": {key: reverse(name, args=[0] if takes_id else None)
                  for key, (name, takes_id) in BILLING_URLS.items()},
         "outlet": {
