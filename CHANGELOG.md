@@ -7,6 +7,18 @@ the source of truth.
 
 ---
 
+## 2026-12-04 (evening): A phone held sideways, the category bar, and the sign-in page on a phone
+
+From the owner's two screenshots that evening: the dine-in order screen on a phone held sideways (tuesdays.rasova.net, Brave, 780 x 250), and rasova.net/login/ on a phone.
+
+### Fixed
+- **The order screen on a phone held sideways** (`static/css/billing.css`). The header stayed pinned at 96 px and the floating bar took 75 px of a 250 px screen, leaving a 79 px strip for 93 px dishes: one dish at a time. On a short screen the header is now one slim row that scrolls away with the menu, the dishes are the compact phone cards, the category strip and the bar are slim. Dishes seen whole while scrolling at 780 x 250 / 667 x 320 / 915 x 370: 1 / 3 / 3 before, 5 / 7 / 8 now. Upright phones are unchanged.
+- **The category bar on a phone did nothing past the first screen** (`static/css/billing.css`, `static/js/billing/menu.js`). The dine-in menu scrolled in a box of its own, one screen high, inside a page that scrolled too; the bar scrolled the window, which could move only the header's height, so tapping a category further down left it off screen (since March 2026). The page now scrolls as one, as the token counter's always did, and the bar allows only for what is really pinned at the top.
+- **The sign-in page on a phone** (`static/css/accounts/login.css`, `accounts/templates/accounts/login.html`). The rule that hides the dark welcome panel on a phone came before the panel's own `display: flex`, which won (since May 2026): the panel was squeezed into a strip that cut "Finally running like it should" in half. The theme switch sat over the form's corner; "POS Platform · Staff Access" left "ACCESS" alone on a line; and the page was one screen high with nothing scrolling, so on a phone held sideways Sign In could not be reached. The phone rules now come last, the switch has its own room, the line breaks only at the dot, and the page grows and scrolls when the form needs it, in light and dark.
+
+### Tests
+- New, each failing on the old code: `accounts/tests/test_login_phone.py` (the sign-in page at 360 x 640, 390 x 844, 740 x 340 and 667 x 320, light and dark, and a laptop keeps its welcome panel whole); in `orders/tests/test_billing_phone.py`, dishes seen on a phone held sideways at three sizes, and the category bar bringing up a category further down, upright and sideways.
+
 ## 2026-12-04: The order screens on a phone, and a dish's options kept everywhere
 
 An outside review of the phone order flow, checked on the live demo and measured here at 320 x 622, 360 x 740 and 390 x 844 (plan: `md_files/rasova_mobile_fix_plan_2026-12-04.md`). His decisions: a "+" on each card (D1, the freeze lifted for it on 4 Dec), the server refuses a dish missing a required pick, staff too (D2), phone density is a fix (D3), the empty bar reads "View Order" (D4).

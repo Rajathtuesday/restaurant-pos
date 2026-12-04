@@ -192,6 +192,90 @@ class ThePhoneMenuTest(PhoneBase):
         self.assertEqual(seen["fits"], {"inside": True, "page": True})
 
 
+# A phone held sideways, as its browser leaves it: 780 x 250 is the owner's
+# screenshot of 4 Dec 2026 (Brave, address bar and toolbar showing).
+SIDEWAYS = ((780, 250), (667, 320), (915, 370))
+
+# Scroll as a thumb does, whichever box scrolls: a dish's top just under
+# whatever stays pinned at the top. Then a dish is seen when both of its
+# corners are its own (not under the header or the floating bar).
+THUMB = """
+const scroller = (el) => {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p).overflowY;
+    if ((s === "auto" || s === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+};
+const pinnedBottom = () => Math.max(0, document.querySelector(".pos-header").getBoundingClientRect().bottom);
+const bringUp = async (el) => {
+  for (let i = 0; i < 3; i++) {
+    const box = scroller(el);
+    if (box) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    const gap = el.getBoundingClientRect().top - pinnedBottom();
+    if (box) box.scrollTop += gap; else window.scrollBy({ top: gap, behavior: "instant" });
+    await new Promise((r) => setTimeout(r, 50));
+  }
+};
+const seenWhole = (el) => {
+  const r = el.getBoundingClientRect();
+  if (!r.height) return false;
+  const a = document.elementFromPoint(r.left + 4, r.top + 4), b = document.elementFromPoint(r.right - 4, r.bottom - 4);
+  return !!a && !!b && el.contains(a) && el.contains(b);
+};
+"""
+
+
+class TheSidewaysPhoneTest(PhoneBase):
+    """A phone held sideways is about 250 px high. The header stayed pinned at
+    96 px and the floating bar took 75 px, leaving a 79 px strip for 93 px
+    dishes: one dish at a time, and none whole in the owner's screenshot."""
+
+    def test_dishes_fill_a_phone_held_sideways(self):
+        for width, height in SIDEWAYS:
+            with self.subTest(phone=f"{width}x{height}"):
+                seen = self.browse([("count", THUMB + """
+                    const cards = [...document.querySelectorAll(".menu-card")];
+                    await bringUp(cards[4]);
+                    return cards.filter(seenWhole).length;
+                """)], url=f"/billing/?table={self.table.id}", viewport=self.phone(width, height))
+                self.assertGreaterEqual(seen["count"], 4)
+
+
+class TheCategoryBarTest(PhoneBase):
+    """Tapping a category on a phone shows its dishes. The bar scrolled the
+    window, but the menu scrolled in a box of its own, one screen high: the
+    window could move only the header's height, so a category further down
+    never came up (from March 2026 to 4 Dec 2026)."""
+
+    def setUp(self):
+        super().setUp()
+        food = MenuCategory.objects.get(tenant=self.tenant, name="Food")
+        for n in range(8):
+            MenuItem.objects.create(tenant=self.tenant, outlet=self.outlet, category=food,
+                                    name=f"Gobi Manchurian {n}", price=D("150"), gst_percentage=D("5"))
+        drinks = MenuCategory.objects.create(tenant=self.tenant, outlet=self.outlet, name="Drinks", display_order=5)
+        for n in range(4):
+            MenuItem.objects.create(tenant=self.tenant, outlet=self.outlet, category=drinks,
+                                    name=f"Lime Soda {n}", price=D("60"), gst_percentage=D("5"))
+
+    def test_the_category_bar_brings_up_a_category_further_down(self):
+        for width, height in ((390, 844),) + SIDEWAYS[:1]:
+            with self.subTest(phone=f"{width}x{height}"):
+                seen = self.browse([("jump", """
+                    const chip = [...document.querySelectorAll(".mobile-category-nav .category-item")]
+                      .find((c) => c.textContent.trim() === "Drinks");
+                    chip.click();
+                    await new Promise((r) => setTimeout(r, 1500));      // a smooth scroll
+                    const title = [...document.querySelectorAll("h3.menu-section-title")]
+                      .find((h) => h.textContent.trim() === "Drinks");
+                    const r = title.getBoundingClientRect();
+                    const hit = document.elementFromPoint(r.left + 10, r.top + r.height / 2);
+                    return { onScreen: r.top >= 0 && r.bottom <= innerHeight, uncovered: !!hit && title.contains(hit) };
+                """)], url=f"/billing/?table={self.table.id}", viewport=self.phone(width, height))
+                self.assertEqual(seen["jump"], {"onScreen": True, "uncovered": True})
+
+
 class TheFloatingBarTest(PhoneBase):
 
     def test_it_says_what_is_in_the_cart_and_never_zero(self):

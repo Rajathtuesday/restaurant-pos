@@ -30,18 +30,19 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* At least one screen high, and taller when the form needs it: a fixed
+   height clipped the form on a phone held sideways, Sign In below the
+   screen with nothing to scroll (until 4 Dec 2026). The 1fr row still
+   fills the screen: a grid's fr row grows to its min-height. */
 body {
   min-height: 100vh;   /* fallback for browsers without dvh */
-  height: 100vh;
-  height: 100dvh;      /* the real visible screen height, adjusts itself automatically */
+  min-height: 100dvh;  /* the real visible screen height, adjusts itself automatically */
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr;   /* an explicit row that fills the body, instead of relying on an implicit row to stretch itself */
 }
-@media (max-width: 768px) {
-  body { grid-template-columns: minmax(0, 1fr); }
-  .left-panel { display: none; }
-}
+/* The phone rules are at the end of this file: they must come after the
+   rules they change. */
 
 /* ── Left decorative panel ─────────────────── */
 .left-panel {
@@ -299,3 +300,25 @@ html.dark .auth-card { box-shadow: none; }
   font-family: 'Space Mono', monospace;
 }
 .subdomain-badge span { color: var(--gold-text); }
+
+/* "POS Platform" and "Staff Access" each stay on one line: the line breaks
+   at the dot, never before "Access" alone. */
+.keep-words { white-space: nowrap; }
+
+/* ── A phone, upright or sideways ──────────────
+   Last in the file on purpose. This used to sit near the top, before the
+   panel's own "display: flex", which then won: from May 2026 to 4 Dec 2026
+   the dark welcome panel showed on every phone, squeezed into a strip that
+   cut its words in half (accounts/tests/test_login_phone.py). */
+@media (max-width: 768px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  .left-panel { display: none; }
+  /* Room at the top for the theme switch: it sat over the form's corner. */
+  .right-panel { padding: 4.5rem 1.25rem 2rem; }
+  .theme-btn { top: 1rem; right: 1rem; }
+  /* Centred when there is room; from the top, scrolling, when there is not
+     (a centred form taller than the screen loses its top). */
+  .form-wrap { margin: auto 0; }
+  .auth-card { padding: 2rem 1.5rem; }
+  .rasova-sub, .tenant-sub { letter-spacing: 2px; }
+}
