@@ -30,8 +30,11 @@
 .btn-lux-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Stats row ── */
-.stats-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; margin-bottom: 2rem; }
-@media (max-width: 768px) { .stats-row { grid-template-columns: repeat(3, 1fr); } }
+/* As many columns as there is room for: a column cannot be narrower than
+   its longest word (COMPLETED, 132 px with its padding). Six columns from
+   769 px wide left the last card 20 px out of its row at 780 (a phone held
+   sideways, 4 Dec 2026); 9rem leaves room for wider fonts. */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; margin-bottom: 2rem; }
 @media (max-width: 480px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
 .stat-card { background: var(--panel); border: 1px solid var(--border); padding: 1.25rem; text-align: center; }
 .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 0.4rem; }

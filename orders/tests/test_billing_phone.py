@@ -303,6 +303,27 @@ class TheSidewaysCartTest(PhoneBase):
                 self.assertGreaterEqual(seen["share"], 40, seen)
 
 
+class TheTokenDashboardTest(PhoneBase):
+    """The token dashboard's six counts (Next Token, Counter Active, Online
+    Active, Completed, Revenue, Cancelled) took six columns from 769 px wide,
+    but a column cannot be narrower than its longest word: at 780 px (a phone
+    held sideways) the cards needed 752 px of a 732 px row and the last one
+    ran 20 px out of it, past the screen's edge with Linux's fonts (CI, 4 Dec
+    2026). The cards stay inside their row at every width."""
+
+    def test_the_counts_stay_inside_their_row(self):
+        for width in (500, 640, 700, 769, 780, 820, 900, 1024, 1400):
+            with self.subTest(width=width):
+                seen = self.browse([("row", """
+                    const row = document.querySelector(".stats-row").getBoundingClientRect();
+                    return [...document.querySelectorAll(".stats-row .stat-card")]
+                      .map((c) => c.getBoundingClientRect())
+                      .filter((r) => r.left < row.left - 0.5 || r.right > row.right + 0.5)
+                      .map((r) => `${Math.round(r.left)}..${Math.round(r.right)} in ${Math.round(row.left)}..${Math.round(row.right)}`);
+                """)], url="/token/", viewport={"width": width, "height": 800})
+                self.assertEqual(seen["row"], [])
+
+
 class TheCategoryBarTest(PhoneBase):
     """Tapping a category on a phone shows its dishes. The bar scrolled the
     window, but the menu scrolled in a box of its own, one screen high: the
