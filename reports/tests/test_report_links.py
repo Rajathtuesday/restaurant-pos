@@ -94,3 +94,12 @@ class ReportLinksTest(TestCase):
         resp = client.get("/reports/labor/")
         self.assertContains(resp, "not switched on for your restaurant", status_code=403)
         self.assertNotContains(resp, "contact your restaurant manager", status_code=403)
+
+    def test_the_margin_note_does_not_send_the_owner_to_an_admin(self):
+        """It said "Ask your admin to enable the Net Profit report": the owner
+        is the restaurant's admin, and only Rasova switches features on (an
+        outside review, 4 Dec 2026)."""
+        page = self.owner_of("fine_dining", "margin-note").get("/reports/dashboard/")
+        self.assertContains(page, "gross margin only, not net profit")
+        self.assertNotContains(page, "Ask your admin")
+        self.assertContains(page, "not switched on for your restaurant")

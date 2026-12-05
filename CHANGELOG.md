@@ -7,6 +7,22 @@ the source of truth.
 
 ---
 
+## 2026-12-04 (late night): What the rest of an outside review found, fixed
+
+The full version of the outside review whose phone part shipped on 4 Dec (008ef28), checked claim by claim against the code and the live demo. Its "Clear All" and ticket age points were already true; "Linked to Table 13" was the demo before the 3 Dec reset.
+
+### Fixed
+- **The floor plan put the tables below the screen** (`orders/templates/orders/tables.html`, `static/css/tables.css`): four big number cards, a legend in rows and a 48 px gap after each came first, and on a laptop (1366 x 768) and a phone (390 x 844) no table was on screen when the floor opened. The numbers are one slim line, the legend is small (one line to swipe on a phone), and the gaps are tighter: a laptop shows a full row of tables, a phone two.
+- **The legend's sample circle said "AR" whoever looked**, while the demo's cards said "DO" (`orders/views/table_views.py` `initials_of`). It shows the signed-in person's own initials, made by the same rule as the cards.
+- **The kitchen's next step was an empty box with a thin grey border** (`static/css/kitchen.css`): Start Prep and Ready looked quieter than the dish's name. Start Prep is solid gold and Ready solid green, with dark words, in the kitchen's dark and light. Done, a state and not a button, stays quiet.
+- **The sales chart drew a smoothed line between hourly totals** (`static/js/reports/dashboard.js`): it showed sales in hours that had none and dipped below zero beside a busy hour. A bar per hour, or per day for a longer period.
+- **The reports told the owner to "Ask your admin"** to switch on net profit (`reports/templates/reports/dashboard.html`): the owner is the admin, and only Rasova switches features on. It says Advanced Reports is not switched on for the restaurant and Rasova can switch it on.
+- **Uber Eats was offered as an order source and a delivery app** (`orders/templates/orders/billing.html`, `setup/templates/setup/aggregator_config.html`, `setup/templates/setup/setup.html`, `setup/views/aggregator_views.py`): it left India in January 2020. Old orders keep the name on their bills and in the exports.
+- **The public demo's sample orders were up to 2 hours old** (`orders/services/demo_seed.py` `freshen_open_orders`, `accounts/views/auth_views.py`): it is reset every 2 hours and the sample orders were made at the reset, so a visitor found T1 "preparing" for 91 minutes and its kitchen ticket red and pulsing. Coming in moves an open order older than 30 minutes, with its kitchen tickets, to 8 minutes ago. The reports' history is not touched.
+
+### Tests
+Each fails on the old code: `orders/tests/test_tables_browser.py` `TheTablesComeFirstTest` (tables on screen at three sizes; the legend's circle), `kitchen/test_kitchen_browser.py` (the next step is filled and stands out, dark and light), `reports/tests/test_dashboard_browser.py` (bars, not a curve), `reports/tests/test_report_links.py` (the margin note), `orders/tests/test_operator_orders.py` (no screen offers Uber Eats), `orders/tests/test_demo_tenant.py` (a visitor never finds the sample orders hours old).
+
 ## 2026-12-04 (night): Every page on a phone held sideways
 
 The owner asked for the other screens to be checked sideways. A walk of every page the owner can open at 780 x 250 (a phone held sideways in its browser) found 59 of 63 pages at fault.

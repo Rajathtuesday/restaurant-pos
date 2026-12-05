@@ -1,5 +1,5 @@
 /*
- * The sales report (reports/dashboard.html): the hourly revenue line and
+ * The sales report (reports/dashboard.html): the takings by hour (or day) and
  * the payment-method ring (Chart.js, static/vendor), coloured for light or
  * dark, redrawn by a reload when the theme switches; and the Export menu,
  * whose links carry the report's filters (the period, the outlet) to the
@@ -37,18 +37,18 @@ function drawCharts(Chart, dark) {
     });
   }
 
-  const line = document.getElementById("salesChart");
-  if (line && Array.isArray(hourly)) {
-    const grad = line.getContext("2d").createLinearGradient(0, 0, 0, 350);
-    grad.addColorStop(0, c.fill[0]);
-    grad.addColorStop(1, c.fill[1]);
-    new Chart(line, {
-      type: "line",
+  // A bar per hour (or per day): each is that hour's takings. A smoothed
+  // line between them drew sales in hours that had none and dipped below
+  // zero beside a busy hour (an outside review, 4 Dec 2026).
+  const sales = document.getElementById("salesChart");
+  if (sales && Array.isArray(hourly)) {
+    new Chart(sales, {
+      type: "bar",
       data: {
         labels: hourly.map((h) => h.label),
         datasets: [{
-          label: "Revenue", data: hourly.map((h) => h.total || 0), borderColor: c.line, borderWidth: 2, backgroundColor: grad, fill: true,
-          tension: 0.4, pointBackgroundColor: c.ring, pointBorderColor: c.line, pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 6,
+          label: "Revenue", data: hourly.map((h) => h.total || 0),
+          backgroundColor: c.bar, hoverBackgroundColor: c.line, borderWidth: 0, maxBarThickness: 28,
         }],
       },
       options: {

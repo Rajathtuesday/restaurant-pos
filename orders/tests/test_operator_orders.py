@@ -171,6 +171,17 @@ class AggregatorSettingsTest(_World):
         self.config.refresh_from_db()
         self.assertEqual(self.config.zomato_gstin, "29AABCZ5678K1ZQ")
 
+    def test_no_screen_offers_uber_eats(self):
+        """Uber Eats left India in January 2020 (sold to Zomato), and the order
+        screen's source list, the delivery apps page and the Setup hub still
+        offered it (an outside review, 4 Dec 2026). Old orders keep the name."""
+        for url in (reverse("setup_aggregators"), reverse("setup_wizard"), "/billing/"):
+            with self.subTest(url=url):
+                page = self.client.get(url)
+                self.assertEqual(page.status_code, 200)
+                self.assertNotContains(page, "Uber Eats")
+                self.assertNotContains(page, 'value="uber_eats"')
+
 
 class AppOrdersBillLikeCompositionTest(HypothesisTestCase):
     """Any bill, as an app order at a registered outlet, costs exactly what

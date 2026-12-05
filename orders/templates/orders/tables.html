@@ -26,38 +26,21 @@
 {% block header_badges %}{% include "core/_notif_badges_luxury.html" %}{% endblock %}
 
 {% block content %}
-<div class="container-fluid mx-auto py-3 py-md-5 floor-wrap">
+<div class="container-fluid mx-auto py-3 floor-wrap">
 
-  <!-- METRICS -->
-  <div class="row g-4 mb-5">
-    <div class="col-6 col-md-3">
-      <div class="metric-card">
-        <div class="metric-val" id="stat-total">…</div>
-        <div class="metric-label">Total Tables</div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="metric-card metric-card--free">
-        <div class="metric-val" id="stat-free">…</div>
-        <div class="metric-label">Tables Free</div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="metric-card metric-card--active">
-        <div class="metric-val" id="stat-active">…</div>
-        <div class="metric-label">Active Orders</div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="metric-card metric-card--billing">
-        <div class="metric-val" id="stat-billing">…</div>
-        <div class="metric-label">Awaiting Payment</div>
-      </div>
-    </div>
+  {% comment %}
+    The floor's numbers on one slim line and a small legend: the tables are the page. Four big
+    cards and a legend in rows came first, and no table was on a laptop's or a phone's screen when
+    the floor opened (an outside review, 4 Dec 2026).
+  {% endcomment %}
+  <div class="floor-stats">
+    <div class="floor-stat"><span class="floor-stat-val" id="stat-total">…</span><span class="floor-stat-label">Tables</span></div>
+    <div class="floor-stat floor-stat--free"><span class="floor-stat-val" id="stat-free">…</span><span class="floor-stat-label">Free</span></div>
+    <div class="floor-stat floor-stat--active"><span class="floor-stat-val" id="stat-active">…</span><span class="floor-stat-label">Active orders</span></div>
+    <div class="floor-stat floor-stat--billing"><span class="floor-stat-val" id="stat-billing">…</span><span class="floor-stat-label">Awaiting payment</span></div>
   </div>
 
-  <!-- LEGEND -->
-  <div class="d-flex flex-wrap gap-4 mb-5 justify-content-center text-uppercase floor-legend">
+  <div class="floor-legend text-uppercase">
     <div class="d-flex align-items-center"><span class="legend-swatch bg-free"></span> Free</div>
     <div class="d-flex align-items-center"><span class="legend-swatch bg-order"></span> Ordering</div>
     <div class="d-flex align-items-center"><span class="legend-swatch bg-prepare"></span> Preparing</div>
@@ -66,11 +49,11 @@
     <div class="d-flex align-items-center"><span class="legend-swatch bg-clean"></span> Cleaning</div>
     <div class="d-flex align-items-center"><span class="legend-swatch bg-merged"></span> Linked</div>
     <div class="d-flex align-items-center status-approval"><span class="legend-swatch bg-approval"></span> Review</div>
-    <div class="d-flex align-items-center"><span class="legend-initials" aria-hidden="true">AR</span> Who took the order</div>
+    <div class="d-flex align-items-center"><span class="legend-initials" aria-hidden="true">{{ my_initials }}</span> Who took the order</div>
   </div>
 
   <!-- TABLES GRID -->
-  <div class="row g-4" id="tableGrid">
+  <div class="row g-3" id="tableGrid">
     <div class="col-12 text-center text-muted floor-loading">Loading Configuration...</div>
   </div>
 </div>

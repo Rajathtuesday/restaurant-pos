@@ -18,6 +18,7 @@ and two outside reviewers judged Rasova on a floor of strangers' leftovers.
 import random
 from decimal import Decimal
 
+from django.db.models import F
 from django.utils import timezone
 from datetime import timedelta
 
@@ -326,6 +327,31 @@ def _seed_sample_orders(tenant, outlet, tables, items_by_name, owner):
     # one state at a glance.
     _seed_order(tenant, outlet, tables[2], owner, items_by_name,
                 [("Butter Chicken", 1, "served"), ("Mango Lassi", 2, "served")])
+
+
+# An open order older than this looks stuck to a visitor; it is moved to
+# FRESH_MINUTES ago when one comes in (freshen_open_orders).
+STALE_MINUTES = 30
+FRESH_MINUTES = 8
+
+
+def freshen_open_orders(tenant, now=None):
+    """Move each open order older than STALE_MINUTES, and its kitchen
+    tickets and dishes, so it looks FRESH_MINUTES old; the times inside an
+    order keep their order. The demo is reset every 2 hours and its sample
+    orders were made at the reset: a visitor found T1 "preparing" for 91
+    minutes, its kitchen ticket red and pulsing (an outside review, 4 Dec
+    2026). Closed orders, the reports' history, are not touched."""
+    from kitchen.models import KOTBatch
+
+    now = now or timezone.now()
+    stale = Order.objects.filter(tenant=tenant, status__in=["open", "billing"],
+                                 created_at__lt=now - timedelta(minutes=STALE_MINUTES))
+    for order in stale:
+        shift = now - timedelta(minutes=FRESH_MINUTES) - order.created_at
+        Order.objects.filter(pk=order.pk).update(created_at=F("created_at") + shift)
+        KOTBatch.objects.filter(order=order).update(created_at=F("created_at") + shift)
+        OrderItem.objects.filter(order=order, added_at__isnull=False).update(added_at=F("added_at") + shift)
 
 
 def create_or_reset_demo_tenant():

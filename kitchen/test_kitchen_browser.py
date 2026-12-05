@@ -178,3 +178,37 @@ class KitchenDisplayTest(BrowserTestCase):
         self.assertEqual(seen["at first"], {"dark": True, "light": False, "icon": "bi bi-sun", "page": "rgb(0, 0, 0)"})
         self.assertEqual(seen["switched"], {"dark": True, "light": True, "icon": "bi bi-moon", "page": "rgb(250, 250, 250)"})
         self.assertEqual(seen["after reload"], seen["switched"])
+
+    def test_the_next_step_is_the_loudest_thing_on_a_dish(self):
+        """Start Prep and Ready were empty boxes with a thin grey border, quieter
+        than the dish's name: in a hot, loud kitchen the next tap must be the
+        first thing the eye finds (an outside review, 4 Dec 2026). Each is
+        filled, its words read on it, and it stands out from the card, in the
+        kitchen's dark and in its light."""
+        look = r"""
+const parse = (c) => c.match(/[\d.]+/g).map(Number);
+const lum = ([r, g, b]) => {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const ratio = (x, y) => { const [a, b] = [lum(x), lum(y)].sort((p, q) => q - p); return (a + 0.05) / (b + 0.05); };
+const loud = (dish, action) => {
+  const button = row(dish).querySelector(`[data-action="${action}"]`);
+  const s = getComputedStyle(button), bg = parse(s.backgroundColor);
+  const card = parse(getComputedStyle(button.closest(".order-card")).backgroundColor);
+  return { filled: (bg[3] ?? 1) >= 0.9, words: ratio(parse(s.color), bg) >= 4.5, standsOut: ratio(bg, card) >= 1.8 };
+};
+"""
+        seen = self.run_clean([
+            ("dark start", BOARD + look + 'return loud("Butter Naan", "item.start");'),
+            ("dark ready", BOARD + look + 'tap("Butter Naan", "item.start");'
+                           ' await t.until(() => Boolean(row("Butter Naan").querySelector(\'[data-action="item.ready"]\')));'
+                           ' return loud("Butter Naan", "item.ready");'),
+            ("light", BOARD + look + 't.click(\'[data-action="kitchen.light"]\');'
+                      ' await t.until(() => document.getAnimations().length === 0'
+                      ' && document.documentElement.classList.contains("kitchen-light"));'
+                      ' return { start: loud("Lime Soda", "item.start"), ready: loud("Butter Naan", "item.ready") };'),
+        ])
+        loud = {"filled": True, "words": True, "standsOut": True}
+        self.assertEqual((seen["dark start"], seen["dark ready"]), (loud, loud))
+        self.assertEqual(seen["light"], {"start": loud, "ready": loud})

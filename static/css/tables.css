@@ -63,17 +63,13 @@ html.dark {
 .btn-card-primary { background: var(--accent-gold); border-color: var(--accent-gold); color: var(--on-gold, #111111); }
 .btn-card-primary:hover { background: #b59250; color: #fff; }
 
-/* Metrics */
-.metric-card {
-  background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 12px;
-  padding: 1.5rem; text-align: center; display: flex; flex-direction: column;
-  justify-content: center; box-shadow: var(--shadow-soft); transition: var(--transition-smooth);
-  position: relative; overflow: hidden;
-}
-.metric-card::before { content: ''; position: absolute; top:0; left:0; width:4px; height:100%; background: var(--accent-gold); }
-@media (hover: hover) { .metric-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); } }
-.metric-val { font-family: 'DM Serif Display', serif; font-size: 2.5rem; font-weight: 700; color: var(--text-main); line-height: 1; }
-.metric-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-muted); margin-top: 0.5rem; font-weight: 600; }
+/* The floor's numbers: one slim line above the tables. Four big cards with
+   a 48 px gap stood there, and with the legend they put the first table
+   below a laptop's screen (an outside review, 4 Dec 2026). */
+.floor-stats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; align-items: baseline; margin-bottom: 0.6rem; }
+.floor-stat { display: inline-flex; align-items: baseline; gap: 0.4rem; padding-left: 0.6rem; border-left: 3px solid var(--accent-gold); }
+.floor-stat-val { font-family: 'DM Serif Display', serif; font-size: 1.5rem; font-weight: 700; color: var(--text-main); line-height: 1; }
+.floor-stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); font-weight: 600; }
 
 /* Modal overrides */
 .modal-content { background: var(--bg-color); border-radius: 0; border: 1px solid var(--border-color); }
@@ -99,7 +95,7 @@ html.dark {
   .btn-luxury { padding: 0.45rem 0.6rem; font-size: 0.75rem; }
   .table-name { font-size: 1.3rem; }
   .table-card { padding: 1rem 0.75rem; }
-  .metric-val { font-size: 1.8rem; }
+  .floor-stat-val { font-size: 1.25rem; }
 }
 @media (max-width: 400px) {
   .btn-luxury { padding: 0.4rem 0.5rem; font-size: 0.75rem; letter-spacing: 0; }
@@ -127,7 +123,7 @@ html.dark {
 /* Manager alert strip */
 .alert-strip {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  padding: 0.75rem 1rem; margin-bottom: 1.5rem;
+  padding: 0.5rem 1rem; margin-bottom: 0;
   background: var(--panel-bg); border: 1px solid var(--border-color);
   border-left: 4px solid #ef4444;
   font-size: 0.78rem; font-weight: 600;
@@ -152,13 +148,19 @@ html.dark {
 /* The page */
 .floor-wrap { max-width: 1400px; padding-left: 1rem; padding-right: 1rem; }
 .floor-loading { letter-spacing: 2px; font-size: 0.8rem; text-transform: uppercase; }
-.metric-card--free { --accent-gold: var(--c-free); }
-.metric-card--active { --accent-gold: var(--c-order); }
-.metric-card--billing { --accent-gold: #06b6d4; }
-.floor-legend { font-size: 0.75rem; letter-spacing: 1px; font-weight: 600; }
-.legend-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+.floor-stat--free { border-left-color: var(--c-free); }
+.floor-stat--active { border-left-color: var(--c-order); }
+.floor-stat--billing { border-left-color: #06b6d4; }
+.floor-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; align-items: center; margin-bottom: 0.75rem;
+  font-size: 0.75rem; letter-spacing: 1px; font-weight: 600; color: var(--text-muted); }
+.legend-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
 /* The gold circle on a busy table: the initials of who took the order (the legend says so). */
-.legend-initials { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-gold); color: var(--on-gold, #111111); font-size: 0.75rem; font-weight: 800; margin-right: 6px; letter-spacing: 0; }
+.legend-initials { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-gold); color: var(--on-gold, #111111); font-size: 0.75rem; font-weight: 800; margin-right: 5px; letter-spacing: 0; }
+/* On a phone the legend is one line to swipe, not three rows above the
+   tables. After the rule above, which it changes. */
+@media (max-width: 576px) {
+  .floor-legend { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; padding-bottom: 0.25rem; }
+}
 .alert-strip-label { color: var(--text-muted); text-transform: uppercase; letter-spacing: 2px; font-size: 0.75rem; }
 
 /* Card buttons with a colour of their own, at rest and under the pointer */

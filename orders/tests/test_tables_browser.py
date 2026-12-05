@@ -151,6 +151,38 @@ class FloorTest(FloorPlanBase):
         self.assertEqual(self.dirty.state, "free")
 
 
+class TheTablesComeFirstTest(FloorPlanBase):
+    """Four big number cards, a legend in rows and a 48 px gap after each
+    came before the tables: on a laptop (1366 x 768) and a phone (390 x 844)
+    not one table was on screen when the floor opened, and two on a tablet
+    (an outside review, 4 Dec 2026: "the tables are the product"). The
+    numbers are one slim line now, the legend is small, and the tables
+    start near the top."""
+
+    def whole(self, width, height, mobile):
+        out = self.run_page("/tables/", [("seen", CARD + """
+            return t.all(".table-card").filter((c) => {
+              const r = c.getBoundingClientRect();
+              return r.top >= 0 && r.bottom <= innerHeight;
+            }).length;
+        """)], user=self.manager, viewport={"width": width, "height": height, "mobile": mobile})
+        self.assertEqual(out["errors"], [])
+        return out["results"]["seen"]
+
+    def test_tables_are_on_screen_when_the_floor_opens(self):
+        for (width, height, mobile), least in (((1366, 768, False), 3), ((768, 1024, True), 3), ((390, 844, True), 2)):
+            with self.subTest(screen=f"{width}x{height}"):
+                self.assertGreaterEqual(self.whole(width, height, mobile), least)
+
+    def test_the_legend_shows_the_badge_the_way_the_cards_make_it(self):
+        """The legend's sample circle said "AR" whoever looked, while the demo's
+        cards said "DO": it is the signed-in person's own initials now, made by
+        the cards' rule, so it is the circle on the orders they take."""
+        out = self.run_page("/tables/", [("legend", CARD + 'return t.text(".legend-initials");')], user=self.waiter)
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(out["results"]["legend"], "F")      # floor_waiter, no full name: the cards' rule
+
+
 class TransferTest(FloorPlanBase):
 
     def test_an_order_is_moved_from_the_header_button(self):

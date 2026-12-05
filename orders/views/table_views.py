@@ -18,6 +18,14 @@ from tablemerge.models import TableMerge
 logger = logging.getLogger("pos.orders")
 
 
+def initials_of(user):
+    """The circle on a busy table: the first letter of each word of the
+    person's name, two at most, or of their username. The floor's legend
+    shows the signed-in person's own, made here too, so it is the circle on
+    the orders they take."""
+    return "".join(word[0] for word in (user.get_full_name() or user.username).split())[:2].upper()
+
+
 def tables_page_data():
     """What static/js/tables/index.js needs from the server, rendered once
     by tables.html as {{ page_data|json_script:"page-data" }}: how often the
@@ -50,7 +58,8 @@ def tables_page_data():
 @tenant_required
 @feature_required("floor_plan")
 def table_dashboard(request):
-    return render(request, "orders/tables.html", {"page_data": tables_page_data()})
+    return render(request, "orders/tables.html", {"page_data": tables_page_data(),
+                                                  "my_initials": initials_of(request.user)})
 
 
 @login_required
@@ -182,7 +191,7 @@ def tables_data(request):
                     "primary_table": primary_table_id,
                     "primary_table_name": primary_table_name,
                     "waiter_name": (order.created_by.get_full_name() or order.created_by.username) if order and order.created_by else ("Guest (QR)" if order else ""),
-                    "waiter_initials": "".join([n[0] for n in (order.created_by.get_full_name() or order.created_by.username).split()])[:2].upper() if order and order.created_by else ("QR" if order else "")
+                    "waiter_initials": initials_of(order.created_by) if order and order.created_by else ("QR" if order else "")
                 })
             except Exception:
                 data.append({"id": table.id, "name": table.name, "section": table.section, "status": "error",

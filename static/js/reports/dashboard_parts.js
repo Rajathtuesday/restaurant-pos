@@ -17,7 +17,7 @@ export function chartColours(dark) {
     payments: dark ? ["#ffffff", "#d4af37", "#555555", "#333333"] : ["#111111", "#c5a059", "#aaaaaa", "#e0e0e0"],
     ring: dark ? "#111111" : "#ffffff",
     line: dark ? "#d4af37" : "#111111",
-    fill: dark ? ["rgba(212,175,55,0.4)", "rgba(212,175,55,0)"] : ["rgba(17,17,17,0.15)", "rgba(17,17,17,0)"],
+    bar: dark ? "rgba(212,175,55,0.75)" : "rgba(197,160,89,0.85)",
     tip: dark ? ["#ffffff", "#111111"] : ["#111111", "#ffffff"],
   };
 }

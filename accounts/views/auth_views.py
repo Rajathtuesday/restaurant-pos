@@ -158,6 +158,11 @@ def demo_login(request):
     # ends up using anyway.
     login(request, demo_owner, backend="django.contrib.auth.backends.ModelBackend")
 
+    # The sample orders were made at the last reset, up to 2 hours ago: an
+    # order "preparing" for 91 minutes looks broken. Bring them up to now.
+    from orders.services.demo_seed import freshen_open_orders
+    freshen_open_orders(demo_owner.tenant)
+
     # Trailer mode ON by default (the public link on the marketing page) --
     # OFF only for the one bookmarked link that carries the matching key,
     # e.g. when doing a live walkthrough for an actual restaurant owner.

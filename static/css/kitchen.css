@@ -13,6 +13,7 @@
     --c-fresh:  #d4af37;
     --c-warn:   #f59e0b;
     --c-urgent: #ef4444;
+    --c-done:   #10b981;
 }
 /* Staff can toggle to light if they prefer */
 html.kitchen-light {
@@ -153,8 +154,14 @@ body { overflow-x: hidden; }
     min-height: 44px;
     cursor: pointer;
 }
-.btn-start:hover { border-color: var(--c-warn); color: var(--c-warn); }
-.btn-ready:hover { border-color: var(--c-fresh); color: var(--c-fresh); }
+/* The step a dish needs next is the loudest thing on its card: filled,
+   dark words on it, in the kitchen's dark and light. Both were empty boxes
+   with a thin grey border (an outside review, 4 Dec 2026). Done, a state
+   and not a button, stays quiet. */
+.btn-start, .btn-ready { color: #111111; font-weight: 700; border-width: 0; }
+.btn-start { background: var(--c-fresh); }
+.btn-ready { background: var(--c-done); }
+.btn-start:hover, .btn-ready:hover { color: #111111; filter: brightness(1.1); }
 .badge-done {
     color: var(--text-muted);
     font-size: 0.75rem;

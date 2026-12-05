@@ -153,6 +153,34 @@ class DemoLoginViewTests(TestCase):
         self.assertIsNotNone(user_id)
         self.assertEqual(User.objects.get(id=user_id).username, DEMO_OWNER_USERNAME)
 
+    def test_a_visitor_never_finds_the_sample_orders_hours_old(self):
+        """The demo is reset every 2 hours and its sample orders were made at
+        the reset: a visitor found T1 "preparing" for 91 minutes and its
+        kitchen ticket red and pulsing, which looks broken (an outside review,
+        4 Dec 2026). Coming in moves an open order older than half an hour,
+        and its kitchen tickets, to a few minutes ago."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from kitchen.models import KOTBatch
+
+        tenant = create_or_reset_demo_tenant()
+        long_ago = timezone.now() - timedelta(minutes=95)
+        Order.objects.filter(tenant=tenant).exclude(status__in=["closed", "paid"]).update(created_at=long_ago)
+        KOTBatch.objects.filter(tenant=tenant).update(created_at=long_ago)
+        self.client.get(reverse("live-demo"))
+        now = timezone.now()
+        open_orders = Order.objects.filter(tenant=tenant, status__in=["open", "billing"])
+        self.assertTrue(open_orders.exists())
+        ages = [int((now - o.created_at).total_seconds() // 60) for o in open_orders]
+        tickets = [int((now - k.created_at).total_seconds() // 60)
+                   for k in KOTBatch.objects.filter(tenant=tenant, order__in=open_orders)]
+        self.assertTrue(tickets)
+        self.assertLess(max(ages + tickets), 30, (ages, tickets))
+        # The past stays the past: the reports' history is not moved.
+        self.assertTrue(Order.objects.filter(tenant=tenant, status="closed", created_at__lt=now - timedelta(hours=20)).exists())
+
     def test_missing_demo_tenant_fails_gracefully_not_with_a_500(self):
         """If the seed command has never been run yet, a visitor must see a
         clean redirect, not a crash."""

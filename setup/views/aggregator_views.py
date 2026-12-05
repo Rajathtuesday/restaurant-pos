@@ -27,7 +27,6 @@ def aggregator_setup(request):
     if request.method == "POST":
         config.zomato_enabled = request.POST.get("zomato_enabled") == "on"
         config.swiggy_enabled = request.POST.get("swiggy_enabled") == "on"
-        config.uber_eats_enabled = request.POST.get("uber_eats_enabled") == "on"
         config.auto_accept_orders = request.POST.get("auto_accept_orders") == "on"
 
         # Only overwrite a secret when a non-blank value is posted. This lets
@@ -45,7 +44,9 @@ def aggregator_setup(request):
         # isn't a GSTIN is not saved and the old one stays.
         from tenants.models import read_operator_gstin
         problems = []
-        for source in ("zomato", "swiggy", "uber_eats"):
+        # Uber Eats left India in 2020: not offered (4 Dec 2026); a GSTIN saved
+        # before stays, as old orders' GSTR-1 rows read it.
+        for source in ("zomato", "swiggy"):
             field = f"{source}_gstin"
             if field not in request.POST:
                 continue
@@ -68,7 +69,6 @@ def aggregator_setup(request):
         "operator_gstins": [
             ("zomato", "Zomato", config.zomato_gstin),
             ("swiggy", "Swiggy", config.swiggy_gstin),
-            ("uber_eats", "Uber Eats", config.uber_eats_gstin),
         ],
         "webhook_url": webhook_url,
         "tenant_id": request.user.tenant.id,
