@@ -16,12 +16,14 @@ seated and call a waiter; until 2 Dec 2026 all of that survived every reset,
 and two outside reviewers judged Rasova on a floor of strangers' leftovers.
 """
 import random
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
-from datetime import timedelta
 
+from core.utils import get_business_date
 from tenants.models import SAMPLE_GSTIN, Tenant, TenantFeatureOverride
 from accounts.models import User
 from orders.models import BillSeries, Table, Order, OrderItem, Payment
@@ -87,7 +89,15 @@ _INVENTORY = [
 ]
 
 _HISTORY_DAYS = 14
-_PEAK_HOURS = [12, 13, 14, 19, 20, 21]
+# Bills an hour, India time. The bistro opens at 6 for chai, when a business
+# day starts (core.utils), and takes a bill every hour until 11 at night, so
+# a day's chart reads as a day of trade. Lunch and dinner are bigger tables
+# (_RUSH), not many more bills: every bill is about 20 queries, and the
+# reset makes two weeks of them. It used to trade only at 12, 13, 14, 19,
+# 20 and 21, about seven bills a day: four spikes on the chart (5 Dec 2026).
+_TRADING_HOURS = {hour: 2 if hour in (13, 20) else 1 for hour in range(6, 23)}
+_RUSH = {12, 13, 14, 19, 20, 21}
+_OPENS = min(_TRADING_HOURS)
 _PAYMENT_METHODS = ["cash", "upi", "card"]
 
 
@@ -218,67 +228,95 @@ def _ensure_inventory(tenant, outlet):
         )
 
 
-def _seed_order_history(tenant, outlet, items_by_name, owner):
+def _planned_bills(day, hour):
+    """The bills of one trading hour of one business day, as (minute, rng):
+    the same every time they are asked for, so the reset and a visitor's
+    arrival agree on them, and the history keeps its shape on every reset.
+    The first bill of the day comes a few minutes after the doors open."""
+    rng = random.Random(f"{day.isoformat()} {hour}")
+    count = _TRADING_HOURS[hour]
+    if hour == _OPENS:
+        minutes = [rng.randint(2, 9)] + rng.sample(range(10, 60), count - 1)
+    else:
+        minutes = rng.sample(range(60), count)
+    return [(minute, random.Random(f"{day.isoformat()} {hour}:{minute}")) for minute in sorted(minutes)]
+
+
+def _make_bill(tenant, outlet, owner, all_items, at, rng):
+    """One paid bill, dated `at`. daily_sales() reads Payment.paid_at and
+    the order lists read Order.created_at; both are auto_now_add, so they
+    are moved to `at` after the INSERT."""
+    order = Order.objects.create(
+        tenant=tenant, outlet=outlet, created_by=owner, status="closed",
+        source=rng.choice(["dine_in", "dine_in", "dine_in", "takeaway"]),
+    )
+    rush = timezone.localtime(at).hour in _RUSH
+    for menu_item in rng.sample(all_items, k=rng.randint(3, 5) if rush else rng.randint(1, 2)):
+        qty = rng.randint(1, 3) if rush else rng.randint(1, 2)
+        OrderItem.objects.create(
+            order=order, menu_item=menu_item, quantity=qty,
+            price=menu_item.price, gst_percentage=Decimal("5"),
+            total_price=menu_item.price * qty, status="served",
+        )
+    order.recalculate_totals()
+    payment = Payment.objects.create(
+        order=order, method=rng.choice(_PAYMENT_METHODS),
+        amount=order.grand_total, created_by=owner,
+    )
+    Order.objects.filter(pk=order.pk).update(created_at=at, closed_at=at)
+    Payment.objects.filter(pk=payment.pk).update(paid_at=at)
+
+
+def _trade(tenant, outlet, owner, first_day, until):
+    """Make every planned bill from the opening of first_day up to `until`
+    that is not on the books yet. A bill's time is its key: planned bills
+    fall on the whole minute, a visitor's own bill never does."""
+    names = [name for items in _MENU.values() for name, _, _ in items]
+    by_name = {m.name: m for m in MenuItem.objects.filter(tenant=tenant, name__in=names)}
+    all_items = [by_name[name] for name in names if name in by_name]
+    tz = timezone.get_current_timezone()
+    opened = timezone.make_aware(datetime.combine(first_day, time(_OPENS)), tz)
+    have = set(Payment.objects.filter(order__tenant=tenant, paid_at__gte=opened, paid_at__lte=until)
+               .values_list("paid_at", flat=True))
+    day = first_day
+    while day <= get_business_date(until, outlet):
+        for hour in _TRADING_HOURS:
+            for minute, rng in _planned_bills(day, hour):
+                at = timezone.make_aware(datetime.combine(day, time(hour, minute)), tz)
+                if at <= until and at not in have:
+                    _make_bill(tenant, outlet, owner, all_items, at, rng)
+        day += timedelta(days=1)
+
+
+def _seed_order_history(tenant, outlet, owner):
     """
-    Backdated, already-paid orders across the last two weeks, so Reports/
-    Dashboard have a real trend to plot instead of a single flat day.
+    Two weeks of paid bills up to this moment, so the Dashboard and Reports
+    have a real trend. Only bills whose time has come: today's rush that has
+    not come yet is not on the books (it was once all paid at the moment of
+    the reset, one spike on today's chart, 2 Dec 2026). The hours between
+    this reset and a visitor's arrival are made by keep_trading().
 
-    daily_sales() derives revenue from Payment.paid_at, not Order.created_at
-    (see reports/services/sales_reports.py), so both get backdated together
-    to the same historical moment after creation -- created_at/paid_at are
-    auto_now_add, which only takes effect at INSERT time, so this has to be
-    a separate .update() call rather than passed into .create().
-
-    A fixed random seed keeps the generated history looking the same shape
-    on every reset, rather than reshuffling into a different-looking demo
-    every 2 hours for no reason.
+    On the restaurant's clock (settings.TIME_ZONE): "lunch at 12" is noon
+    in India, not 17:30 (2 Dec 2026).
     """
-    rng = random.Random(42)
-    all_items = list(items_by_name.values())
-    # The restaurant's clock (settings.TIME_ZONE), so "lunch at 12" is noon
-    # in India. On timezone.now()'s UTC clock it was 17:30, and dinner fell
-    # after midnight; the hourly chart read UTC too and hid it (2 Dec 2026).
-    now = timezone.localtime()
+    today = get_business_date(timezone.now(), outlet)
+    _trade(tenant, outlet, owner, today - timedelta(days=_HISTORY_DAYS), timezone.now())
 
-    for day_offset in range(_HISTORY_DAYS, -1, -1):
-        day = now - timedelta(days=day_offset)
-        for _ in range(rng.randint(4, 9)):
-            order_time = day.replace(
-                hour=rng.choice(_PEAK_HOURS), minute=rng.randint(0, 59),
-                second=0, microsecond=0,
-            )
-            if order_time > now:
-                # Today's rush that has not come yet. Every such bill used to
-                # be paid at the moment of the reset: one spike on today's
-                # chart (an outside review, 2 Dec 2026). It is paid instead in
-                # an hour of this morning that has already gone, or not at all.
-                gone = list(range(8, now.hour))
-                if not gone:
-                    continue
-                order_time = day.replace(hour=rng.choice(gone), minute=rng.randint(0, 59), second=0, microsecond=0)
 
-            order = Order.objects.create(
-                tenant=tenant, outlet=outlet, created_by=owner,
-                status="closed",
-                source=rng.choice(["dine_in", "dine_in", "dine_in", "takeaway"]),
-            )
-
-            for menu_item in rng.sample(all_items, k=rng.randint(2, 4)):
-                qty = rng.randint(1, 3)
-                OrderItem.objects.create(
-                    order=order, menu_item=menu_item, quantity=qty,
-                    price=menu_item.price, gst_percentage=Decimal("5"),
-                    total_price=menu_item.price * qty, status="served",
-                )
-            order.recalculate_totals()
-
-            payment = Payment.objects.create(
-                order=order, method=rng.choice(_PAYMENT_METHODS),
-                amount=order.grand_total, created_by=owner,
-            )
-
-            Order.objects.filter(pk=order.pk).update(created_at=order_time, closed_at=order_time)
-            Payment.objects.filter(pk=payment.pk).update(paid_at=order_time)
+def keep_trading(tenant, now=None):
+    """The bills the bistro took since the last reset, made when a visitor
+    comes in. The reset runs every 2 hours and made today's bills only up
+    to its own hour: a visitor at 9:55, after the 8:00 reset, found today's
+    sales at 0 and the reports empty (5 Dec 2026). One visitor at a time,
+    so two arriving together cannot make the same bill twice."""
+    now = now or timezone.now()
+    outlet = tenant.outlets.first()
+    owner = User.objects.filter(username=DEMO_OWNER_USERNAME, tenant=tenant).first()
+    if outlet is None or owner is None:
+        return
+    with transaction.atomic():
+        Tenant.objects.select_for_update().get(pk=tenant.pk)
+        _trade(tenant, outlet, owner, get_business_date(now, outlet) - timedelta(days=1), now)
 
 
 def _clear_transactional_data(tenant):
@@ -363,15 +401,18 @@ def create_or_reset_demo_tenant():
     Returns the Tenant, for callers that want it (e.g. a management command
     printing a confirmation).
     """
-    tenant, outlet, owner = _ensure_tenant_and_owner()
-    _ensure_feature_overrides(tenant)
-    _ensure_payment_config(tenant, outlet)
-    items_by_name = _ensure_menu(tenant, outlet)
-    _ensure_inventory(tenant, outlet)
+    # One transaction: a visitor during a reset sees the old demo or the new
+    # one, never a floor with half its bills.
+    with transaction.atomic():
+        tenant, outlet, owner = _ensure_tenant_and_owner()
+        _ensure_feature_overrides(tenant)
+        _ensure_payment_config(tenant, outlet)
+        items_by_name = _ensure_menu(tenant, outlet)
+        _ensure_inventory(tenant, outlet)
 
-    _clear_transactional_data(tenant)
-    tables = _reset_floor(tenant, outlet)
-    _seed_sample_orders(tenant, outlet, tables, items_by_name, owner)
-    _seed_order_history(tenant, outlet, items_by_name, owner)
+        _clear_transactional_data(tenant)
+        tables = _reset_floor(tenant, outlet)
+        _seed_sample_orders(tenant, outlet, tables, items_by_name, owner)
+        _seed_order_history(tenant, outlet, owner)
 
     return tenant

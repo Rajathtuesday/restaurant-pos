@@ -32,10 +32,10 @@ def shift_dashboard(request):
             from datetime import datetime
             view_date = datetime.strptime(date_str, "%Y-%m-%d").date()
         except ValueError:
-            view_date = get_business_date(None, outlet)
+            view_date = get_business_date(None, outlet, tenant=request.user.tenant)
     else:
-        view_date = get_business_date(None, outlet)
-    day_start, day_end = get_business_date_range(view_date, outlet)
+        view_date = get_business_date(None, outlet, tenant=request.user.tenant)
+    day_start, day_end = get_business_date_range(view_date, outlet, tenant=request.user.tenant)
 
     if request.user.role in ("manager", "owner") or request.user.is_superuser:
         shifts = Shift.objects.filter(
@@ -368,8 +368,8 @@ def export_z_report(request):
     from core.utils import get_business_date, get_business_date_range
 
     outlet = request.user.outlet
-    business_date = get_business_date(timezone.now(), outlet)
-    start, end = get_business_date_range(business_date, outlet)
+    business_date = get_business_date(timezone.now(), outlet, tenant=request.user.tenant)
+    start, end = get_business_date_range(business_date, outlet, tenant=request.user.tenant)
 
     # All three queries below key off this ONE order set instead of each
     # independently re-deriving "today": previously orders were filtered

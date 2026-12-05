@@ -7,7 +7,7 @@ from core.utils import get_business_date_range
 logger = logging.getLogger("pos.reports")
 
 
-def _business_range_filter(qs, outlet, start_date, end_date):
+def _business_range_filter(qs, tenant, outlet, start_date, end_date):
     """
     Applies business-day-aware date bounds to an InventoryTransaction
     queryset. A plain created_at__date__gte/lte comparison would silently
@@ -16,10 +16,10 @@ def _business_range_filter(qs, outlet, start_date, end_date):
     business day, not the new calendar day.
     """
     if start_date:
-        range_start, _ = get_business_date_range(start_date, outlet)
+        range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
         qs = qs.filter(created_at__gte=range_start)
     if end_date:
-        _, range_end = get_business_date_range(end_date, outlet)
+        _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
         qs = qs.filter(created_at__lt=range_end)
     return qs
 
@@ -50,7 +50,7 @@ def inventory_usage(tenant, outlet, start_date=None, end_date=None):
         outlet=outlet,
         transaction_type="consume",
     )
-    qs = _business_range_filter(qs, outlet, start_date, end_date)
+    qs = _business_range_filter(qs, tenant, outlet, start_date, end_date)
     return _amount_used(list(
         qs.values("item__name", "item__unit")
           .annotate(total_qty=Sum("quantity"))
@@ -70,7 +70,7 @@ def _wastage_qs(tenant, outlet, start_date, end_date, source):
         qs = qs.filter(order_item__isnull=False)
     elif source == "manual":
         qs = qs.filter(order_item__isnull=True)
-    return _business_range_filter(qs, outlet, start_date, end_date)
+    return _business_range_filter(qs, tenant, outlet, start_date, end_date)
 
 
 def inventory_wastage(tenant, outlet, start_date=None, end_date=None, source="all"):
@@ -138,7 +138,7 @@ def inventory_cost(tenant, outlet, start_date=None, end_date=None):
         outlet=outlet,
         transaction_type="consume",
     )
-    qs = _business_range_filter(qs, outlet, start_date, end_date)
+    qs = _business_range_filter(qs, tenant, outlet, start_date, end_date)
     rows = _amount_used(list(
         qs.values("item__name", "item__unit", "item__cost_price")
           .annotate(total_qty=Sum("quantity"))
@@ -234,7 +234,7 @@ def stock_ledger(tenant, outlet, start_date=None, end_date=None, item_id=None):
         tenant=tenant,
         outlet=outlet,
     ).select_related("item")
-    qs = _business_range_filter(qs, outlet, start_date, end_date)
+    qs = _business_range_filter(qs, tenant, outlet, start_date, end_date)
     if item_id:
         qs = qs.filter(item_id=item_id)
     return qs.order_by("-created_at")[:500]

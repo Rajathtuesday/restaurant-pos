@@ -47,7 +47,7 @@ def series_rows(bills):
 
 def documents_issued(tenant, outlet, start_date, end_date):
     """Table 13's rows for the business days start_date to end_date."""
-    start, end = get_business_period(start_date, end_date, outlet)
+    start, end = get_business_period(start_date, end_date, outlet, tenant=tenant)
     bills = Order.objects.filter(
         tenant=tenant, created_at__gte=start, created_at__lt=end, bill_number__isnull=False,
     )

@@ -11,10 +11,10 @@ def category_sales(tenant, outlet=None, start_date=None, end_date=None):
     # QUERY: business-day bounds, not plain calendar dates
     # ---------------------------------------------
 
-    start_date = start_date or get_business_date(timezone.now(), outlet)
-    end_date = end_date or get_business_date(timezone.now(), outlet)
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    start_date = start_date or get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = end_date or get_business_date(timezone.now(), outlet, tenant=tenant)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     query = OrderItem.objects.filter(
         order__tenant=tenant,

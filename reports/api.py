@@ -42,8 +42,8 @@ def api_dashboard(request):
 
     selected_outlet = outlet
 
-    start_date = get_business_date(timezone.now(), selected_outlet)
-    end_date = get_business_date(timezone.now(), selected_outlet)
+    start_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -111,8 +111,8 @@ def api_kitchen_dashboard(request):
 
     selected_outlet = outlet
 
-    start_date = get_business_date(timezone.now(), selected_outlet)
-    end_date = get_business_date(timezone.now(), selected_outlet)
+    start_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)

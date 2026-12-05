@@ -7,6 +7,20 @@ the source of truth.
 
 ---
 
+## 2026-12-05: The public demo sells all day, the laptop's sales chart is the smooth line again, and Reports keep the restaurant's day
+
+The owner opened the Demo Bistro at 9:55 in the morning: today's sales said 0 and the reports were empty. The owner also asked for the smooth line back on a laptop, with bars kept on a phone.
+
+### Fixed
+- **The demo had no sales today until the afternoon** (`orders/services/demo_seed.py`, `accounts/views/auth_views.py`): the 2-hourly reset made today's bills only in the hours before its own hour, from 8 AM, so the 6:00 and 8:00 resets left today at 0, and nothing made the bills between a reset and a visit. Coming in through /live-demo/ now makes the bills the bistro took since the last reset (`keep_trading`), one visitor at a time, never one twice: each hour's bills follow a fixed plan, the same one the reset uses.
+- **The demo traded in four hours a day**: about seven bills, all at 12, 13, 14, 19, 20 or 21, so a day's chart was four spikes. It opens at 6 for chai, when a business day starts, takes a bill every hour until 11 at night, and lunch and dinner are bigger tables. The reset runs in one transaction, so a visitor never sees it half done.
+- **The sales chart was bars on every screen** (`static/js/reports/dashboard.js`, `static/js/reports/dashboard_parts.js`): a laptop or tablet gets the smooth gold line with its fill again, with monotone smoothing, which never dips below zero beside a busy hour (the reason it was replaced on 4 Dec). A phone keeps bars, showing the hours from the first takings to the last and as many hour labels as fit; turning the phone redraws it.
+- **Reports for every branch started the day at 6 AM whatever the restaurant had set** (`core/utils.py` `_cutoff_hour`, every report service in `reports/services/`, `reports/views.py`, `reports/api.py`, and the reservations, shifts and stock variance pages): with no outlet picked, the default for an owner, the day helpers had no outlet to read the start hour from. At a pub whose day starts at 4 AM, at 5:30 AM Reports still showed last night with this morning's 4:30 bill in it, while the Dashboard and the Z-report had started the new day. With no outlet, the day now starts at the hour the restaurant's outlets share; 6 AM only when the branches start their days at different hours.
+- **Three tests failed only when the whole suite ran on a busy machine**: the deploy script's runs get 300 seconds (Git's bash starts slowly on Windows with eight workers), the offers property tests no longer stop when making a cart is slow (every example is still checked), and the dine-in browser test waits for the cart to clear, not only for the running list, after Dispatch.
+
+### Tests
+Each fails on the old code: `orders/tests/test_demo_trading.py` (today selling two hours after a reset and at 6:30, yesterday a bill every open hour with lunch and dinner biggest, a visit makes the same bills a reset would), `reports/tests/test_dashboard_browser.py` (the line on a laptop, bars of the traded hours on a phone), `static/js/tests/large_pages_1.test.mjs` (the chart plan by width), `reports/tests/test_every_branch_day.py` (at a 4 AM pub, Reports for every branch and for the one outlet agree on today, yesterday, the hourly chart and ten report services; the start hour when branches agree or differ). The demo's read-only tests share one reset (`setUpTestData`), as two weeks of bills take seconds.
+
 ## 2026-12-04 (late night): What the rest of an outside review found, fixed
 
 The full version of the outside review whose phone part shipped on 4 Dec (008ef28), checked claim by claim against the code and the live demo. Its "Clear All" and ticket age points were already true; "Linked to Table 13" was the demo before the 3 Dec reset.

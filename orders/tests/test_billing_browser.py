@@ -107,7 +107,11 @@ class DineInTest(BillingBrowserBase):
             """),
             ("dispatch", """
                 t.click('.context-sidebar [data-action="order.submit"]');
-                await t.until(() => t.text("#runningItemsDesktop").includes("Paneer Tikka"));
+                // The running list can refresh while the kitchen send is still
+                // out; the cart clears when it answers. Wait for both (a busy
+                // machine read the cart in between, 5 Dec 2026).
+                await t.until(() => t.text("#runningItemsDesktop").includes("Paneer Tikka")
+                  && t.text("#cartItemsContainerDesktop").includes("Empty Order"));
                 return {
                   cart: t.text("#cartItemsContainerDesktop"),
                   total: t.text(".context-sidebar .view-total"),

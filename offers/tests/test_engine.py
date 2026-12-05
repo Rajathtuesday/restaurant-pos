@@ -9,7 +9,7 @@ from decimal import Decimal as D
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from offers.engine import (
@@ -253,7 +253,9 @@ def _lines(rows):
 
 
 class PropertiesTest(SimpleTestCase):
-    @settings(max_examples=300, deadline=None)
+    # too_slow is off: with eight test workers busy, making a cart took 39 s
+    # once (5 Dec 2026). Every example is still checked the same way.
+    @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
     @given(cart, st.integers(1, 3), st.integers(1, 2))
     def test_buy_get_free_by_the_rule(self, rows, buy, free):
         lines = _lines(rows)
@@ -269,7 +271,7 @@ class PropertiesTest(SimpleTestCase):
                 expected[position] = expected.get(position, D("0")) + price
         self.assertEqual(discounts(result), {k: v.quantize(D("0.01")) for k, v in expected.items()})
 
-    @settings(max_examples=300, deadline=None)
+    @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
     @given(cart, st.integers(1, 3), st.sampled_from(["5", "12.5", "33.33", "100"]), st.integers(0, 200))
     def test_bounds_and_order(self, rows, buy, pct, seed):
         lines = _lines(rows)

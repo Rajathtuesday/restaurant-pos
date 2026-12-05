@@ -32,8 +32,8 @@ def discount_void_audit(tenant, outlet=None, start_date=None, end_date=None):
             "unpaid_closes": [], "after_bill": [],
         }
 
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     base_qs = OrderEvent.objects.filter(
         tenant=tenant, created_at__gte=range_start, created_at__lt=range_end,

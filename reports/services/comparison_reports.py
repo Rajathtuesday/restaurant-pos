@@ -27,8 +27,8 @@ def period_comparison(tenant, outlet=None, start_date=None, end_date=None):
     prev_start  = prev_end - timedelta(days=span - 1)
 
     # Business days, as every sales report.
-    cur_from, cur_to = get_business_period(start_date, end_date, outlet)
-    prev_from, prev_to = get_business_period(prev_start, prev_end, outlet)
+    cur_from, cur_to = get_business_period(start_date, end_date, outlet, tenant=tenant)
+    prev_from, prev_to = get_business_period(prev_start, prev_end, outlet, tenant=tenant)
     # A period still running (it ends today) is compared like with like:
     # up to now, against the previous period up to the same point. At 6 pm,
     # today's half day used to be set against all of yesterday, so every
@@ -42,7 +42,7 @@ def period_comparison(tenant, outlet=None, start_date=None, end_date=None):
         # The card names the days really compared: a week seen on Wednesday
         # at 6 pm is set against last Monday to last Wednesday 6 pm, not
         # the whole of last week. (prev_to is the first moment left out.)
-        prev_end = max(prev_start, get_business_date(prev_to - timedelta(microseconds=1), outlet))
+        prev_end = max(prev_start, get_business_date(prev_to - timedelta(microseconds=1), outlet, tenant=tenant))
 
     def _fetch(start, end):
         qs = Order.objects.filter(

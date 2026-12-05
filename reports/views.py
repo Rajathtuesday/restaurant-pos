@@ -79,8 +79,8 @@ def dashboard(request):
     selected_outlet = outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), selected_outlet)
-    end_date = get_business_date(timezone.now(), selected_outlet)
+    start_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -231,8 +231,8 @@ def kitchen_dashboard(request):
     selected_outlet = outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), selected_outlet)
-    end_date = get_business_date(timezone.now(), selected_outlet)
+    start_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), selected_outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -295,8 +295,8 @@ def inspection_report(request):
 
     tenant = request.user.tenant
     outlet = request.user.outlet
-    today  = get_business_date(timezone.now(), outlet)
-    range_start, range_end = get_business_date_range(today, outlet)
+    today  = get_business_date(timezone.now(), outlet, tenant=tenant)
+    range_start, range_end = get_business_date_range(today, outlet, tenant=tenant)
 
     orders = (
         Order.objects
@@ -394,8 +394,8 @@ def inventory_report(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -483,8 +483,8 @@ def export_reports(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -615,8 +615,8 @@ def menu_engineering_report_view(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -673,8 +673,8 @@ def labor_report_view(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -731,8 +731,8 @@ def audit_report_view(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)
@@ -792,8 +792,8 @@ def crm_analytics_report_view(request):
         outlet = request.user.outlet
 
     from core.utils import get_business_date
-    start_date = get_business_date(timezone.now(), outlet)
-    end_date = get_business_date(timezone.now(), outlet)
+    start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     if date_filter == "yesterday":
         start_date = start_date - timedelta(days=1)

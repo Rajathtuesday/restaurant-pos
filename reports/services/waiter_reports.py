@@ -13,10 +13,10 @@ def waiter_performance(tenant, outlet=None, start_date=None, end_date=None):
     - Supports multi-outlet (outlet=None)
     """
 
-    if not start_date: start_date = get_business_date(timezone.now(), outlet)
-    if not end_date: end_date = get_business_date(timezone.now(), outlet)
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    if not start_date: start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    if not end_date: end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     # ----------------------------
     # BASE QUERY: business-day bounds, not plain calendar dates

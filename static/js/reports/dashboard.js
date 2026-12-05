@@ -10,7 +10,54 @@ import { theme } from "../core/app.js";
 import { delegate } from "../core/dom.js";
 import { pageData } from "../core/page_data.js";
 import { rupees } from "../core/money.js";
-import { chartColours, exportUrl } from "./dashboard_parts.js";
+import { PHONE_WIDTH, chartColours, exportUrl, salesChartPlan } from "./dashboard_parts.js";
+
+/* The smooth gold line, its gradient fading down to the axis. Monotone
+ * smoothing never swings past its points, so the curve does not dip below
+ * zero beside a busy hour (an outside review, 4 Dec 2026). */
+function lineDataset(canvas, c, data) {
+  const grad = canvas.getContext("2d").createLinearGradient(0, 0, 0, 350);
+  grad.addColorStop(0, c.fill[0]);
+  grad.addColorStop(1, c.fill[1]);
+  return {
+    label: "Revenue", data, borderColor: c.line, borderWidth: 2, backgroundColor: grad, fill: true,
+    tension: 0.4, cubicInterpolationMode: "monotone",
+    pointBackgroundColor: c.ring, pointBorderColor: c.line, pointBorderWidth: 2, pointRadius: 4, pointHoverRadius: 6,
+  };
+}
+
+/* The takings by hour (or by day): the line on a laptop or tablet, bars of
+ * the trading hours on a phone (salesChartPlan). */
+function drawSales(Chart, c, hourly) {
+  const canvas = document.getElementById("salesChart");
+  if (!canvas || !Array.isArray(hourly)) return null;
+  const plan = salesChartPlan(hourly, window.innerWidth);
+  const data = plan.points.map((h) => h.total || 0);
+  const dataset = plan.type === "line"
+    ? lineDataset(canvas, c, data)
+    : { label: "Revenue", data, backgroundColor: c.bar, hoverBackgroundColor: c.line, borderWidth: 0, maxBarThickness: 28 };
+  return new Chart(canvas, {
+    type: plan.type,
+    data: { labels: plan.points.map((h) => h.label), datasets: [dataset] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: c.tip[0], titleColor: c.tip[1], bodyColor: c.tip[1],
+          titleFont: { family: "'DM Serif Display', serif", size: 14 }, bodyFont: { family: "'Outfit', sans-serif", size: 13 },
+          padding: 12, displayColors: false, cornerRadius: 0,
+          callbacks: { label: (ctx) => rupees(ctx.parsed.y) },
+        },
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: c.grid, drawBorder: false }, border: { display: false }, ticks: { padding: 10 } },
+        x: { grid: { display: false }, border: { display: false }, ticks: { padding: 10, maxRotation: 0, maxTicksLimit: plan.maxTicks } },
+      },
+    },
+  });
+}
 
 function drawCharts(Chart, dark) {
   const c = chartColours(dark);
@@ -37,39 +84,13 @@ function drawCharts(Chart, dark) {
     });
   }
 
-  // A bar per hour (or per day): each is that hour's takings. A smoothed
-  // line between them drew sales in hours that had none and dipped below
-  // zero beside a busy hour (an outside review, 4 Dec 2026).
-  const sales = document.getElementById("salesChart");
-  if (sales && Array.isArray(hourly)) {
-    new Chart(sales, {
-      type: "bar",
-      data: {
-        labels: hourly.map((h) => h.label),
-        datasets: [{
-          label: "Revenue", data: hourly.map((h) => h.total || 0),
-          backgroundColor: c.bar, hoverBackgroundColor: c.line, borderWidth: 0, maxBarThickness: 28,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: c.tip[0], titleColor: c.tip[1], bodyColor: c.tip[1],
-            titleFont: { family: "'DM Serif Display', serif", size: 14 }, bodyFont: { family: "'Outfit', sans-serif", size: 13 },
-            padding: 12, displayColors: false, cornerRadius: 0,
-            callbacks: { label: (ctx) => rupees(ctx.parsed.y) },
-          },
-        },
-        scales: {
-          y: { beginAtZero: true, grid: { color: c.grid, drawBorder: false }, border: { display: false }, ticks: { padding: 10 } },
-          x: { grid: { display: false }, border: { display: false }, ticks: { padding: 10 } },
-        },
-      },
-    });
-  }
+  // A phone turned sideways (or a window narrowed) crosses PHONE_WIDTH:
+  // the chart is drawn again the other way.
+  let sales = drawSales(Chart, c, hourly);
+  window.matchMedia(`(max-width: ${PHONE_WIDTH - 0.02}px)`).addEventListener("change", () => {
+    if (sales) sales.destroy();
+    sales = drawSales(Chart, c, hourly);
+  });
 }
 
 if (typeof document !== "undefined") {

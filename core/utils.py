@@ -113,17 +113,30 @@ def visitor_used_https(request):
     return isinstance(visitor, dict) and visitor.get("scheme") == "https"
 
 
-def _cutoff_hour(outlet=None):
-    """The hour a business day starts: the outlet's, 6 AM by default."""
+def _cutoff_hour(outlet=None, tenant=None):
+    """The hour a business day starts: the outlet's own. With no outlet (a
+    report of every branch) it is the hour the tenant's outlets share, so a
+    restaurant with one outlet that opens its day at 4 AM sees the same day
+    on Reports as on its Dashboard and Z-report; 6 AM when nothing is known,
+    or when the branches start their days at different hours."""
     if outlet and hasattr(outlet, 'business_day_start_hour'):
         return outlet.business_day_start_hour
+    if tenant is not None:
+        from tenants.models import Outlet
+        hours = list(
+            Outlet.objects.filter(tenant_id=tenant.pk).order_by()
+            .values_list("business_day_start_hour", flat=True).distinct()[:2]
+        )
+        if len(hours) == 1:
+            return hours[0]
     return 6
 
 
-def get_business_date(dt=None, outlet=None):
+def get_business_date(dt=None, outlet=None, tenant=None):
     """
     Returns the business date for a given datetime based on the outlet's
     business day start hour. If no datetime is provided, uses current time.
+    With no outlet, pass the tenant: see _cutoff_hour().
     """
     if not dt:
         dt = timezone.now()
@@ -131,14 +144,14 @@ def get_business_date(dt=None, outlet=None):
     # Convert to local time
     local_dt = timezone.localtime(dt)
     
-    cutoff_hour = _cutoff_hour(outlet)
+    cutoff_hour = _cutoff_hour(outlet, tenant)
     if local_dt.hour < cutoff_hour:
         return local_dt.date() - timedelta(days=1)
 
     return local_dt.date()
 
 
-def get_business_date_range(business_date, outlet=None):
+def get_business_date_range(business_date, outlet=None, tenant=None):
     """
     Returns the (start, end) timezone-aware datetime bounds of a business
     day: from the outlet's cutoff hour on business_date to the same cutoff
@@ -150,31 +163,32 @@ def get_business_date_range(business_date, outlet=None):
     midnight) to the wrong business day: they'd count as "tomorrow" on a
     calendar-date filter, while get_business_date() correctly treats them
     as still belonging to the previous business day. Use this range with
-    `created_at__gte=start, created_at__lt=end` to match that.
+    `created_at__gte=start, created_at__lt=end` to match that. With no
+    outlet (every branch), pass the tenant: see _cutoff_hour().
     """
-    naive_start = datetime.combine(business_date, time(hour=_cutoff_hour(outlet)))
+    naive_start = datetime.combine(business_date, time(hour=_cutoff_hour(outlet, tenant)))
     current_tz = timezone.get_current_timezone()
     start = timezone.make_aware(naive_start, current_tz)
     end = start + timedelta(days=1)
     return start, end
 
 
-def get_business_period(start_date, end_date, outlet=None):
+def get_business_period(start_date, end_date, outlet=None, tenant=None):
     """The (start, end) bounds of the business days start_date to end_date,
     both included: from the cutoff hour on start_date to the cutoff hour after
     end_date. Filter with `created_at__gte=start, created_at__lt=end`, as for
     one day with get_business_date_range(). Every report that counts a day, a
     week or a month counts it this way, so they all agree on where a sale at
     1 AM belongs."""
-    start, _ = get_business_date_range(start_date, outlet)
-    _, end = get_business_date_range(end_date, outlet)
+    start, _ = get_business_date_range(start_date, outlet, tenant)
+    _, end = get_business_date_range(end_date, outlet, tenant)
     return start, end
 
 
-def business_date_of(field, outlet=None):
+def business_date_of(field, outlet=None, tenant=None):
     """A database expression for the business day a timestamp falls in, to
     group rows by day: the local date once the clock is moved back by the
     cutoff hour, so a payment at 1 AM counts on the day still trading. (A
     plain TruncDate groups by the calendar day.)"""
-    shifted = ExpressionWrapper(F(field) - timedelta(hours=_cutoff_hour(outlet)), output_field=DateTimeField())
+    shifted = ExpressionWrapper(F(field) - timedelta(hours=_cutoff_hour(outlet, tenant)), output_field=DateTimeField())
     return TruncDate(shifted)

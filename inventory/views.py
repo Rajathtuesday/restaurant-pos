@@ -863,13 +863,13 @@ def consumption_report(request):
     try:
         from datetime import date as dt_date
         report_date = dt_date.fromisoformat(date_str) if date_str else get_business_date(
-            timezone.now(), outlet
+            timezone.now(), outlet, tenant=tenant
         )
     except ValueError:
-        report_date = get_business_date(timezone.now(), outlet)
+        report_date = get_business_date(timezone.now(), outlet, tenant=tenant)
     # The business day, 6 AM to 6 AM: a sale or a wastage at 1 AM belongs to
     # the day still trading, not to the calendar's next day.
-    day_start, day_end = get_business_date_range(report_date, outlet)
+    day_start, day_end = get_business_date_range(report_date, outlet, tenant=tenant)
 
     # All non-voided items sold today for this outlet
     sold_items = (
@@ -1110,13 +1110,13 @@ def variance_report(request):
     date_str = request.GET.get("date", "")
     try:
         report_date = dt_date.fromisoformat(date_str) if date_str else get_business_date(
-            timezone.now(), outlet
+            timezone.now(), outlet, tenant=tenant
         )
     except ValueError:
-        report_date = get_business_date(timezone.now(), outlet)
+        report_date = get_business_date(timezone.now(), outlet, tenant=tenant)
     # The business day, 6 AM to 6 AM: a sale or a wastage at 1 AM belongs to
     # the day still trading, not to the calendar's next day.
-    day_start, day_end = get_business_date_range(report_date, outlet)
+    day_start, day_end = get_business_date_range(report_date, outlet, tenant=tenant)
 
     # Step 1: recipe-expected consumption per inventory item (from actual orders sold)
     sold_items = (

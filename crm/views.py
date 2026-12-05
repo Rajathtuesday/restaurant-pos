@@ -192,10 +192,10 @@ def reservation_list(request):
             from datetime import datetime
             view_date = datetime.strptime(date_str, "%Y-%m-%d").date()
         except ValueError:
-            view_date = get_business_date(None, outlet)
+            view_date = get_business_date(None, outlet, tenant=request.user.tenant)
     else:
-        view_date = get_business_date(None, outlet)
-    day_start, day_end = get_business_date_range(view_date, outlet)
+        view_date = get_business_date(None, outlet, tenant=request.user.tenant)
+    day_start, day_end = get_business_date_range(view_date, outlet, tenant=request.user.tenant)
 
     reservations = Reservation.objects.filter(
         tenant=request.user.tenant,

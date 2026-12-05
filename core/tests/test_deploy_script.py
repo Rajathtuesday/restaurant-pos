@@ -188,12 +188,14 @@ class DeployUndoTest(SimpleTestCase):
     def deploy(self, *args):
         env = dict(os.environ, RASOVA_APP_DIR=self.app.as_posix(), RASOVA_HEALTH_WAIT="2",
                    STUB_DIR=self.stub_dir.as_posix(), STUB_LOG=self.log.as_posix(), STUB_BIN=str(self.bin))
+        # 300 seconds: a run takes seconds alone, but Git's bash starts slowly
+        # on Windows with eight test workers busy (120 ran out, 5 Dec 2026).
         # The stand-ins go first on PATH from inside bash: Git's bash.exe puts
         # its own tool folders (with a real curl) before the PATH it inherits.
         first = ('p="$STUB_BIN"; command -v cygpath >/dev/null && p=$(cygpath -u "$p"); '
                  'export PATH="$p:$PATH"; exec bash "$0" "$@"')
         done = subprocess.run([self.bash, "-c", first, DEPLOY.as_posix(), *args], cwd=self.root, env=env,
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, timeout=300)
         return done.returncode, done.stdout + done.stderr
 
     def head(self):

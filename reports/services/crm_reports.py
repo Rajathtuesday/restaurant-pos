@@ -22,8 +22,8 @@ def crm_analytics_report(tenant, outlet=None, start_date=None, end_date=None):
         return {"repeat_rate_pct": 0, "repeat_guests": 0, "active_guests": 0,
                 "loyalty_trend": [], "feedback_trend": [], "avg_rating": None}
 
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     earn_qs = LoyaltyTransaction.objects.filter(
         guest__tenant=tenant, transaction_type="earn",
@@ -48,7 +48,7 @@ def crm_analytics_report(tenant, outlet=None, start_date=None, end_date=None):
         created_at__gte=range_start, created_at__lt=range_end,
     )
     loyalty_trend = list(
-        loyalty_qs.annotate(day=business_date_of("created_at", outlet))
+        loyalty_qs.annotate(day=business_date_of("created_at", outlet, tenant=tenant))
         .values("day", "transaction_type")
         .annotate(points=Sum("points"), count=Count("id"))
         .order_by("day")
@@ -61,7 +61,7 @@ def crm_analytics_report(tenant, outlet=None, start_date=None, end_date=None):
     if outlet:
         feedback_qs = feedback_qs.filter(outlet=outlet)
     feedback_trend = list(
-        feedback_qs.annotate(day=business_date_of("created_at", outlet))
+        feedback_qs.annotate(day=business_date_of("created_at", outlet, tenant=tenant))
         .values("day")
         .annotate(avg_rating=Avg("rating"), count=Count("id"))
         .order_by("day")

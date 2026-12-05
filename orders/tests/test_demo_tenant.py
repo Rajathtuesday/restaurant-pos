@@ -25,10 +25,16 @@ from orders.services.demo_seed import (
 
 
 class DemoSeedTests(TestCase):
-    """orders/services/demo_seed.py -- the setup/reset logic itself."""
+    """orders/services/demo_seed.py -- the setup/reset logic itself. The
+    tests that only look share one reset (two weeks of bills take seconds);
+    the ones about resetting again make their own."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.tenant = create_or_reset_demo_tenant()
 
     def test_creates_the_demo_tenant_and_owner(self):
-        tenant = create_or_reset_demo_tenant()
+        tenant = self.tenant
         self.assertEqual(tenant.name, DEMO_TENANT_NAME)
         self.assertTrue(tenant.slug)
         owner = User.objects.get(username=DEMO_OWNER_USERNAME)
@@ -39,7 +45,6 @@ class DemoSeedTests(TestCase):
         """Must never be reachable through the normal /login/ form, even by
         someone who guessed the username -- only the magic link can start a
         session for this account."""
-        create_or_reset_demo_tenant()
         owner = User.objects.get(username=DEMO_OWNER_USERNAME)
         self.assertFalse(owner.has_usable_password())
 
@@ -47,16 +52,14 @@ class DemoSeedTests(TestCase):
         """Protects the shared 20-request/day Gemini free tier from being
         burned by a curious demo visitor uploading menu photos."""
         from core.features import has_feature
-        tenant = create_or_reset_demo_tenant()
-        self.assertFalse(has_feature(tenant, "ai_menu_import"))
+        self.assertFalse(has_feature(self.tenant, "ai_menu_import"))
 
     def test_razorpay_is_not_enabled_for_the_demo_tenant(self):
         from core.features import has_feature
-        tenant = create_or_reset_demo_tenant()
-        self.assertFalse(has_feature(tenant, "razorpay_gateway"))
+        self.assertFalse(has_feature(self.tenant, "razorpay_gateway"))
 
     def test_seeds_tables_and_a_real_menu(self):
-        tenant = create_or_reset_demo_tenant()
+        tenant = self.tenant
         self.assertEqual(Table.objects.filter(tenant=tenant).count(), 8)
         self.assertGreater(MenuItem.objects.filter(tenant=tenant).count(), 10)
 
@@ -64,14 +67,13 @@ class DemoSeedTests(TestCase):
         """2 open orders on live tables -- separate from the backdated,
         already-closed order history seeded for Reports/Dashboard, so this
         checks status="open" specifically rather than a total count."""
-        tenant = create_or_reset_demo_tenant()
-        self.assertEqual(Order.objects.filter(tenant=tenant, status="open").count(), 2)
+        self.assertEqual(Order.objects.filter(tenant=self.tenant, status="open").count(), 2)
 
     def test_seeds_order_history_for_reports(self):
         """Backdated, already-paid orders across the last two weeks, so
         Reports/Dashboard have a real trend instead of one flat day."""
         from orders.models import Payment
-        tenant = create_or_reset_demo_tenant()
+        tenant = self.tenant
         closed_orders = Order.objects.filter(tenant=tenant, status="closed")
         self.assertGreater(closed_orders.count(), 0)
         self.assertTrue(Payment.objects.filter(order__tenant=tenant).exists())
@@ -123,7 +125,7 @@ class DemoSeedTests(TestCase):
         real payment address collecting real money for nothing -- must
         stay blank."""
         from setup.models import PaymentConfig
-        tenant = create_or_reset_demo_tenant()
+        tenant = self.tenant
         outlet = tenant.outlets.first()
         config, _ = PaymentConfig.for_outlet(outlet, tenant)
         self.assertFalse(config.upi_id)

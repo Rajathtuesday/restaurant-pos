@@ -20,8 +20,8 @@ def daily_sales(tenant, outlet=None, start_date=None, end_date=None):
     - Orders count is based on orders that actually have payments
     """
 
-    if start_date is None: start_date = get_business_date(timezone.now(), outlet)
-    if end_date is None:   end_date   = get_business_date(timezone.now(), outlet)
+    if start_date is None: start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    if end_date is None:   end_date   = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     logger.debug("Fetching daily_sales for %s | Outlet: %s | %s to %s", tenant, outlet, start_date, end_date)
 
@@ -29,8 +29,8 @@ def daily_sales(tenant, outlet=None, start_date=None, end_date=None):
     # what looks like "the next day" still belongs to the previous business
     # day if it's before the outlet's cutoff hour. Using date__gte/lte
     # against a calendar date would silently drop it from the report.
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     # ----------------------------
     # PAYMENTS (SOURCE OF TRUTH)
@@ -111,13 +111,13 @@ def hourly_sales(tenant, outlet=None, start_date=None, end_date=None):
     Previously used order__created_at which caused daily totals and the hourly
     chart to disagree on split-midnight orders.
     """
-    if start_date is None: start_date = get_business_date(timezone.now(), outlet)
-    if end_date is None:   end_date   = get_business_date(timezone.now(), outlet)
+    if start_date is None: start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    if end_date is None:   end_date   = get_business_date(timezone.now(), outlet, tenant=tenant)
 
     # Business-day bounds, same reasoning as daily_sales() above: keeps
     # the two reports agreeing on which payments count as "today".
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     # Always filter by paid_at: consistent with daily_sales()
     payments = Payment.objects.filter(
@@ -131,7 +131,7 @@ def hourly_sales(tenant, outlet=None, start_date=None, end_date=None):
 
     if start_date != end_date:
         # one bar per business day: a payment at 1 AM is on the day still trading
-        payments = payments.annotate(date=business_date_of('paid_at', outlet))
+        payments = payments.annotate(date=business_date_of('paid_at', outlet, tenant=tenant))
         data = payments.values("date").annotate(total=Sum("amount")).order_by("date")
 
         days_diff = (end_date - start_date).days

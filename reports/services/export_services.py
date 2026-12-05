@@ -62,8 +62,8 @@ def generate_orders_csv(tenant, outlet, start_date, end_date):
         'Round Off', 'Grand Total', 'Payment Methods'
     ])
     
-    range_start, range_end = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, range_end = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
     orders = Order.objects.filter(
         tenant=tenant,
         created_at__gte=range_start,
@@ -115,8 +115,8 @@ def generate_items_csv(tenant, outlet, start_date, end_date):
     # orders, exclude voided and complimentary items. The old filter counted
     # items from any order status and included complimentary items, so this
     # export never matched the dashboard's numbers for the same period.
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
     items = OrderItem.objects.filter(
         order__tenant=tenant,
         order__created_at__gte=range_start,
@@ -352,8 +352,8 @@ def generate_gstr1_excel(tenant, outlet, start_date, end_date):
         cell = ws.cell(row=4, column=col)
         cell.font = Font(bold=True)
         
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
     orders = Order.objects.filter(
         tenant=tenant,
         created_at__gte=range_start,
@@ -541,8 +541,8 @@ def generate_waiter_csv(tenant, outlet, start_date, end_date):
     
     writer.writerow(['Staff Name', 'Total Orders Handled', 'Total Revenue Handled', 'Average Order Value'])
     
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
     orders = Order.objects.filter(
         tenant=tenant,
         created_at__gte=range_start,
@@ -583,8 +583,8 @@ def generate_category_csv(tenant, outlet, start_date, end_date):
     
     # Same canonical "sold item" definition as the dashboard: exclude voided
     # and complimentary items so this export agrees with the on-screen numbers.
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
     items = OrderItem.objects.filter(
         order__tenant=tenant,
         order__created_at__gte=range_start,

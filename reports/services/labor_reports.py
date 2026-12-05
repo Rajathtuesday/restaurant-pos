@@ -44,8 +44,8 @@ def labor_cost_report(tenant, outlet=None, start_date=None, end_date=None):
     if not start_date or not end_date:
         return {"rows": [], "total_labor_cost": 0, "labor_cost_pct": 0, "staff_with_unknown_cost": 0}
 
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     shifts_qs = Shift.objects.filter(
         tenant=tenant,

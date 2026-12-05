@@ -159,9 +159,11 @@ def demo_login(request):
     login(request, demo_owner, backend="django.contrib.auth.backends.ModelBackend")
 
     # The sample orders were made at the last reset, up to 2 hours ago: an
-    # order "preparing" for 91 minutes looks broken. Bring them up to now.
-    from orders.services.demo_seed import freshen_open_orders
+    # order "preparing" for 91 minutes looks broken. Bring them up to now,
+    # and make the bills the bistro took since then.
+    from orders.services.demo_seed import freshen_open_orders, keep_trading
     freshen_open_orders(demo_owner.tenant)
+    keep_trading(demo_owner.tenant)
 
     # Trailer mode ON by default (the public link on the marketing page) --
     # OFF only for the one bookmarked link that carries the matching key,

@@ -40,7 +40,7 @@ def gross_margin_report(tenant, outlet=None, start_date=None, end_date=None):
         return _empty()
 
     # Business days (6 AM to 6 AM), as every sales report counts them
-    period_start, period_end = get_business_period(start_date, end_date, outlet)
+    period_start, period_end = get_business_period(start_date, end_date, outlet, tenant=tenant)
     order_qs = Order.objects.filter(
         tenant=tenant,
         created_at__gte=period_start,

@@ -12,11 +12,11 @@ logger = logging.getLogger("pos.reports")
 def kitchen_performance(tenant, outlet=None, start_date=None, end_date=None):
     logger.debug("Fetching kitchen_performance for %s | Outlet: %s | %s to %s", tenant, outlet, start_date, end_date)
     if not start_date:
-        start_date = get_business_date(timezone.now(), outlet)
+        start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
     if not end_date:
-        end_date = get_business_date(timezone.now(), outlet)
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+        end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     # Filter items that went to the kitchen (part of a KOT)
     items = OrderItem.objects.filter(
@@ -51,10 +51,10 @@ def kitchen_performance(tenant, outlet=None, start_date=None, end_date=None):
 
 def top_kitchen_items(tenant, outlet=None, start_date=None, end_date=None):
     logger.debug("Fetching top_kitchen_items for %s | Outlet: %s | %s to %s", tenant, outlet, start_date, end_date)
-    if not start_date: start_date = get_business_date(timezone.now(), outlet)
-    if not end_date: end_date = get_business_date(timezone.now(), outlet)
-    range_start, _ = get_business_date_range(start_date, outlet)
-    _, range_end = get_business_date_range(end_date, outlet)
+    if not start_date: start_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    if not end_date: end_date = get_business_date(timezone.now(), outlet, tenant=tenant)
+    range_start, _ = get_business_date_range(start_date, outlet, tenant=tenant)
+    _, range_end = get_business_date_range(end_date, outlet, tenant=tenant)
 
     items = OrderItem.objects.filter(
         order__tenant=tenant,

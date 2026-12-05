@@ -23,10 +23,13 @@ from waiter.models import WaiterCall
 
 
 class TheResetPutsTheFloorBackTest(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
+        # Once for the class (two weeks of bills take seconds); each test
+        # starts from it again, rolled back.
         create_or_reset_demo_tenant()
-        self.tenant = Tenant.objects.get(slug=DEMO_TENANT_SLUG)
-        self.outlet = Table.objects.filter(tenant=self.tenant).first().outlet
+        cls.tenant = Tenant.objects.get(slug=DEMO_TENANT_SLUG)
+        cls.outlet = Table.objects.filter(tenant=cls.tenant).first().outlet
 
     def floor(self):
         """What a visitor sees: each active table's name, section and status."""
@@ -91,13 +94,13 @@ class TheResetPutsTheFloorBackTest(TestCase):
         # at 17:30 India time and dinner after midnight. The hourly chart read
         # UTC too, which hid it until the chart was fixed (2 Dec 2026).
         from orders.models import Payment
-        from orders.services.demo_seed import _PEAK_HOURS
+        from orders.services.demo_seed import _TRADING_HOURS
         today = timezone.localdate()
         hours = {timezone.localtime(p.paid_at).hour
                  for p in Payment.objects.filter(order__tenant=self.tenant, order__table__isnull=True)
                  if timezone.localtime(p.paid_at).date() < today}
         self.assertTrue(hours, "the history has paid bills")
-        self.assertLessEqual(hours, set(_PEAK_HOURS))
+        self.assertLessEqual(hours, set(_TRADING_HOURS))
 
     def test_today_has_no_bill_from_the_future_and_no_pile_at_the_reset(self):
         # Today's bills whose peak hour had not come yet were all paid at the

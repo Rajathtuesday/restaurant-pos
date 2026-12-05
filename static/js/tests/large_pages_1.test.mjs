@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { askNewIngredient, linePayload, readyToSave, UNITS } from "../inventory/recipe_lines.js";
 import { filterOptions, linksHtml } from "../menu/modifier_links.js";
-import { chartColours, exportUrl } from "../reports/dashboard_parts.js";
+import { chartColours, exportUrl, phoneHours, salesChartPlan } from "../reports/dashboard_parts.js";
 import { cleanSlug, slugMessage, tablePreview } from "../setup/onboard.js";
 import { promoPayload, promoProblem } from "../setup/promo_form.js";
 
@@ -88,6 +88,35 @@ test("sales report: chart colours follow the theme", () => {
   assert.equal(chartColours(true).line, "#d4af37");
   assert.equal(chartColours(false).line, "#111111");
   assert.equal(chartColours(true).payments.length, 4);
+  assert.equal(chartColours(false).fill.length, 2);
+});
+
+const DAY = Array.from({ length: 24 }, (_, h) => ({
+  label: String(h).padStart(2, "0") + ":00", total: h === 9 || h === 13 || h === 21 ? 500 : 0,
+}));
+
+test("sales report: a laptop or tablet gets the line, every hour kept", () => {
+  for (const width of [768, 1024, 1400]) {
+    const plan = salesChartPlan(DAY, width);
+    assert.equal(plan.type, "line");
+    assert.equal(plan.points.length, 24);
+  }
+});
+
+test("sales report: a phone gets bars from the first takings to the last, labels that fit", () => {
+  const plan = salesChartPlan(DAY, 390);
+  assert.equal(plan.type, "bar");
+  assert.deepEqual(plan.points.map((p) => p.label), ["09:00", "10:00", "11:00", "12:00", "13:00",
+    "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00"]);
+  assert.equal(plan.maxTicks, 8);
+  assert.equal(salesChartPlan(DAY, 320).maxTicks, 6);
+});
+
+test("sales report: on a phone a week keeps every day, and a day with no takings its 24 hours", () => {
+  const week = [{ label: "Dec 01", total: 0 }, { label: "Dec 02", total: 900 }, { label: "Dec 03", total: 0 }];
+  assert.deepEqual(phoneHours(week), week);
+  const quiet = DAY.map((p) => ({ ...p, total: 0 }));
+  assert.equal(phoneHours(quiet).length, 24);
 });
 
 /* ---- Setup, Promos ---------------------------------------------------------------- */
