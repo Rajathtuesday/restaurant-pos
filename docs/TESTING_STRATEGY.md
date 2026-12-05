@@ -746,6 +746,7 @@ All bill maths lives in one place, `orders/services/tax_engine.py`; its docstrin
 | Cart copy | `orders/tests/test_cart_tax_js.py` | `static/js/cart_tax.js` run in Node against the real engine, food and pub carts |
 | Documents issued | `reports/tests/test_documents_issued.py` | GSTR-1 Table 13: one row per bill number series, cancelled bills, bills from the next period, old daily series, the real workbook |
 | Business day | `reports/tests/test_business_day.py` | Standing at 1 AM: every report (P&L, comparison, daily sales, the daily chart, stock consumption and variance, order history) puts a 12:30 AM sale on the business day still trading |
+| Every branch's day | `reports/tests/test_every_branch_day.py` | At 5:30 AM at a pub whose day starts at 4 AM: Reports with no outlet picked and with the outlet agree on today, yesterday, the hourly chart and ten report services; the start hour when branches agree, differ, or there are none |
 | Bill numbers | `orders/tests/test_bill_numbers.py` | One series per outlet per financial year, at most 16 characters, given at billing with no gaps; stale copies and screens billing at once (Postgres row locks); both migrations on real rows |
 | Offers engine | `offers/tests/test_engine.py` | Buy N get M free, % and flat off, clock-hour windows and days, business-day edges, the price locked when a line is added, one offer per line |
 | Offers on bills | `offers/tests/test_offers_on_bills.py`, `setup/tests/test_offer_setup.py` | Offers through the tax engine onto real bills; the Setup screen, editing, history, and re-totalling open bills only |
@@ -778,6 +779,8 @@ MONEY_THOROUGH=1 python manage.py test orders.tests.test_totals_properties
 | QR menu cart | `menu/tests/test_qr_cart_browser.py` | Opens the QR menu in Chromium, taps ADD and VIEW CART, and checks the cart's numbers are the bill's (GST, liquor VAT, offers). HTML-only tests missed a broken cart once; this one runs the page. |
 | User messages | `core/tests/test_user_errors.py` | Only messages written for users reach the screen; anything else is logged behind "Something went wrong" |
 | Search indexing | `core/tests/test_search_indexing.py` | Only public pages are indexable; login and app pages are `noindex`; marketing copies on subdomains and www move to rasova.net |
+| Sales chart by screen | `reports/tests/test_dashboard_browser.py`, `static/js/tests/large_pages_1.test.mjs` | A laptop or tablet gets the smooth line (monotone, so it never dips below zero), a phone gets bars of the hours traded with labels that fit; a week keeps every day |
+| Public demo trades all day | `orders/tests/test_demo_trading.py` | A visitor two hours after a reset finds today selling; the first chai is on the books at 6:30; yesterday has a bill every hour 6 to 22 with lunch and dinner biggest; a visit makes the same bills a reset would, never one twice and never one from the future |
 | Public pages | `core/tests/test_public_pages.py` | Every page in `public/` is in `core/public_pages.py`, served, in the sitemap, linked from home, with FAQ markup matching the visible questions |
 
 The lesson behind the JS tests: a page's own script can break while every server-side test passes. Where money or ordering logic exists in the browser, run that script in a test.

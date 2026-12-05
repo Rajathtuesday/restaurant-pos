@@ -25,6 +25,9 @@ is set up differently: see [`BOX_GUIDE.md`](BOX_GUIDE.md).
   - a clear photo or PDF of the paper menu (Rasova's AI reads it),
   - a **Rasova menu file** (`.json`), saved from another outlet with Menu, Menu file, Save,
   - or nothing: they type their dishes in.
+- **Closing time**: a business day starts at 6 AM, so a night that runs to 2 AM is still one day on every
+  report. A place that trades past 6 AM needs a later start hour on its outlet, set in the Django admin
+  (Tenants, Outlets, "Business day start hour") before the first night. There is no Setup screen for it.
 - **Staff**: names and roles (owner, manager, cashier, captain or waiter, chef).
 - **Tables**: how many, and how they are named (T1, T2... or by area).
 - **Payments**: cash, UPI (their UPI ID prints on bills), card.

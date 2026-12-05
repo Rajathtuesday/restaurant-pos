@@ -561,7 +561,7 @@ Business logic lives in `orders/services/` - 9 service modules, none of which kn
 - [x] Order status for QR-ordering guests - a floating status button + slide-up sheet with a live Received → Preparing → Ready → Served timeline, replacing a banner that used to sit under the header and push the whole menu down
 - [x] Subscription billing - monthly invoices for restaurants with Razorpay payment links, delivered by WhatsApp and email
 - [x] WhatsApp bill delivery - customer receipts and subscription invoices through Twilio or the Meta Cloud API
-- [x] Self-serve live demo - `/live-demo/` signs a visitor into a seeded demo restaurant that resets every 2 hours
+- [x] Self-serve live demo - `/live-demo/` signs a visitor into a seeded demo restaurant that resets every 2 hours and trades every hour from 6 AM to 11 PM, so today's sales and reports are never empty
 - [x] Point-in-time database recovery - WAL archiving plus weekly base backups to R2, with a 15-minute health check
 - [x] One tax engine with golden-bill tests; GST and liquor VAT on one bill; composition Bill of Supply; locked issued bills; GST-format bill numbers (Sept 2026)
 - [x] Pub / bar outlet type and the offers engine with its setup screen and edit history (Oct 2026)

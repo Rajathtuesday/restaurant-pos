@@ -236,7 +236,7 @@ Each table has its own printed QR code. When a guest scans it:
 
 **Z-Report** (Shifts → Cash Sessions → Export): the official end-of-night report for counting the till. It correctly understands your restaurant's actual business day, so if you're open past midnight, a dinner service that runs into the early hours is still counted as one continuous night, not split across two separate days.
 
-**Other reports** (Reports menu): daily/hourly sales, top-selling items, category and table performance, staff performance, and inventory usage, all filterable by date range and by outlet if you run more than one location.
+**Other reports** (Reports menu): daily/hourly sales, top-selling items, category and table performance, staff performance, and inventory usage, all filterable by date range and by outlet if you run more than one location. With all outlets shown, the day starts at the hour your outlets share, so Reports, your Dashboard and the Z-Report agree on what "today" is. The hourly sales chart is a smooth line on a laptop or tablet; on a phone it shows a bar for each hour you traded.
 
 ---
 
@@ -298,7 +298,7 @@ A Rasova box is a small computer in your restaurant that runs all of Rasova by i
 | **Z-Report** | The official end-of-night report used to count and close the cash register |
 | **GST / CGST / SGST** | India's Goods and Services Tax, split into two equal halves on your bill |
 | **SAC Code** | The tax code (996331) required on restaurant bills for GST compliance |
-| **Business Day** | Your restaurant's actual operating day, which may extend past midnight, set by your closing-hour cutoff in Outlet settings |
+| **Business Day** | Your restaurant's actual operating day, which may extend past midnight. It starts at 6 AM unless Rasova has set a later hour for your outlet (ask if you trade past 6 AM) |
 | **Cash Session** | The record of a cash register being opened, used, and closed for a shift |
 | **Void** | Canceling an item or order after it's been placed |
 | **Complimentary** | Marking an item as free (₹0) without discounting the whole order |

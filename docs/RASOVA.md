@@ -190,6 +190,9 @@ Defaults per type: fine dining 21, pub 23, cafe 15, franchise 14.
 `core.utils.get_business_date` uses each outlet's day-start hour; reports, token numbers,
 offer windows and promo dates count by business date. Bill numbers run per Indian
 financial year (April to March), the year also taken from the business date.
+A report of every branch (no outlet picked) passes the tenant instead of an outlet:
+its day starts at the hour the restaurant's outlets share, and at 6 AM only when the
+branches start their days at different hours (`core.utils._cutoff_hour`).
 
 ---
 
@@ -426,7 +429,7 @@ Rules in `docs/FRONTEND.md`. In short:
 | When | Job |
 |---|---|
 | Every minute | `core.tasks.heartbeat`: proof the worker and beat are alive (read by `/health/`) |
-| Every 2 hours | Reset the public live-demo restaurant |
+| Every 2 hours | Reset the public live-demo restaurant: two weeks of bills, every hour from 6 AM to 11 PM, bigger at lunch and dinner. A visit through `/live-demo/` adds the bills taken since the reset (`keep_trading`), so today is never empty |
 | 06:00 | Rasova's monthly subscription invoices |
 | 06:30 | Suspend overdue subscriptions |
 | 07:00 | Daily digest email to subscribed owners |
@@ -598,7 +601,7 @@ Other docs in `docs/`: `USER_MANUAL.md`, `SUBSCRIPTION_TIERS.md`, `MARKET_COMPAR
 |---|---|
 | KOT | Kitchen Order Ticket: the slip (or screen ticket) telling a station what to cook |
 | Station | A kitchen section with its own printer (Hot Kitchen, Bar) |
-| Business day | The trading day, starting at the outlet's day-start hour |
+| Business day | The trading day, starting at the outlet's day-start hour (for every branch at once, the hour they share) |
 | Token | A counter order's daily number (cafe, QSR) |
 | Composition scheme | A small-business GST scheme: a Bill of Supply, no GST lines |
 | Liquor VAT | State VAT on alcohol, never GST; Karnataka 0% at the bar |

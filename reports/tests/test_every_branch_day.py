@@ -1,7 +1,8 @@
 """
 Reports for every branch count the day the restaurant's own way.
 
-A pub's business day can start at 4 AM (Setup, Outlet). Reports with no
+A pub's business day can start at 4 AM (the outlet's day start hour, set in
+the admin). Reports with no
 outlet picked ("All branches", the default for an owner) passed no outlet
 to the day helpers, so the day started at 6 AM whatever the restaurant
 had set: at 5:30 AM Reports still showed last night with this morning's

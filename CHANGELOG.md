@@ -21,6 +21,9 @@ The owner opened the Demo Bistro at 9:55 in the morning: today's sales said 0 an
 ### Tests
 Each fails on the old code: `orders/tests/test_demo_trading.py` (today selling two hours after a reset and at 6:30, yesterday a bill every open hour with lunch and dinner biggest, a visit makes the same bills a reset would), `reports/tests/test_dashboard_browser.py` (the line on a laptop, bars of the traded hours on a phone), `static/js/tests/large_pages_1.test.mjs` (the chart plan by width), `reports/tests/test_every_branch_day.py` (at a 4 AM pub, Reports for every branch and for the one outlet agree on today, yesterday, the hourly chart and ten report services; the start hour when branches agree or differ). The demo's read-only tests share one reset (`setUpTestData`), as two weeks of bills take seconds.
 
+### Docs
+- `docs/RASOVA.md` (the business day for every branch, the demo reset job, the glossary), `docs/USER_MANUAL.md` (Reports and the Dashboard agree on today; the hourly chart is a line on a laptop and bars on a phone; the business day glossary said the start hour is set in Outlet settings, but only the admin can set it), `docs/NEW_RESTAURANT_SETUP.md` (ask the closing time: a place trading past 6 AM needs its start hour set in the admin), `docs/TESTING_STRATEGY.md` (the every-branch day, the chart by screen and the demo trading tests), `README.md` (the live demo trades all day).
+
 ## 2026-12-04 (late night): What the rest of an outside review found, fixed
 
 The full version of the outside review whose phone part shipped on 4 Dec (008ef28), checked claim by claim against the code and the live demo. Its "Clear All" and ticket age points were already true; "Linked to Table 13" was the demo before the 3 Dec reset.
