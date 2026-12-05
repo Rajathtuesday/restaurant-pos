@@ -268,8 +268,10 @@ export function startHeaderFit({ doc = document, win = window, csrf = () => "", 
 
   new win.ResizeObserver(refit).observe(row);
   // The printer chip appears after the first status answer and its words
-  // change: fit again then.
-  observer = new win.MutationObserver(refit);
+  // change: fit again then, at once, before anything else runs or the
+  // screen is drawn. Left to the next frame, the row was too wide in
+  // between, and a phone walk found the chip off the side (5 Dec 2026).
+  observer = new win.MutationObserver(() => fit());
   observer.observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   fit();
   return { fit, plan: () => folded.map((c) => c.name) };

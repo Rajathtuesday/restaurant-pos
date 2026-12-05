@@ -193,6 +193,13 @@ class PhoneWalkTest(PubWalkBase):
     def test_a_pub_night_on_each_phone(self):
         for width, height in PHONES:
             with self.subTest(phone=f"{width}x{height}"):
+                # Each phone starts on a clear floor, even when the phone
+                # before it failed half way (5 Dec 2026: one failure in CI
+                # left its order, and the next phone found two).
+                Payment.objects.all().delete()
+                Order.objects.all().delete()
+                self.table.state = "free"
+                self.table.save()
                 seen = self.walk(width, height)
                 screens = {step: (result if isinstance(result, list) else result["problems"])
                            for step, result in seen.items() if isinstance(result, (list, dict))}
@@ -212,10 +219,6 @@ class PhoneWalkTest(PubWalkBase):
                 self.assertEqual(order.status, "closed")
                 self.assertEqual(sorted(order.payments.values_list("method", "amount")),
                                  [("cash", D("147.00")), ("upi", D("147.00"))])
-                Payment.objects.all().delete()
-                Order.objects.all().delete()
-                self.table.state = "free"
-                self.table.save()
 
 
 class KitchenTabletWalkTest(PubWalkBase):

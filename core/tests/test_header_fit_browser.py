@@ -90,6 +90,38 @@ class HeaderFitBrowserTest(BrowserTestCase):
                             user=self.r.owner, viewport={"width": 1920, "height": 900})
         self.assertEqual(out["results"]["icons"], 0, "words only: no icon shows")
 
+    CHIP_APPEARS = """
+        const row = document.querySelector("[data-header-fit]");
+        const chip = document.getElementById("printer-chip");
+        await t.until(() => row.hasAttribute("data-fit-ready"));
+        // The status answer may have shown it already: start from hidden, fitted.
+        chip.hidden = true;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        // What createPrinterChip.update does with a bad answer (its words show on a phone).
+        chip.classList.remove("is-ok", "is-warn", "is-info");
+        chip.classList.add("is-bad");
+        chip.querySelector(".printer-chip-text").textContent = "Print app not seen for 14 min";
+        chip.hidden = false;
+        // Whatever runs next on the page (a tap, a test, the next frame) sees this.
+        await Promise.resolve();
+        await Promise.resolve();
+        const shown = [...row.querySelectorAll("[data-fit], .fit-more")].filter((el) => el.offsetParent !== null);
+        return { overflow: row.scrollWidth > row.clientWidth + 1,
+                 offSide: shown.filter((el) => { const r = el.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; })
+                               .map((el) => el.dataset.fit || "More") };
+    """
+
+    def test_the_printer_chip_never_draws_the_row_too_wide(self):
+        """The printer chip appears after the first status answer. The row
+        was fitted again on the next frame, so in between it was too wide:
+        a phone walk in CI (5 Dec 2026) found the chip off the side of a
+        360 px screen, -12 to 32. The row is fitted as the chip changes."""
+        for width in (320, 360):
+            out = self.run_page("/tables/", [("chip", self.CHIP_APPEARS)], user=self.r.owner,
+                                viewport={"width": width, "height": 740})
+            self.assertEqual(out["errors"], [], "\n".join(out["errors"]))
+            self.assertEqual(out["results"]["chip"], {"overflow": False, "offSide": []}, width)
+
 
 class BusyScreensFitTest(BrowserTestCase):
     """The busy screens' own buttons fit too: billing, the bill, the running
